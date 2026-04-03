@@ -1,3 +1,22 @@
 {
-  "placeholderImages": []
+  "placeholderImages": [
+    {
+      "id": "community-hero",
+      "description": "A peaceful small community landscape",
+      "imageUrl": "https://picsum.photos/seed/ezer1/1200/400",
+      "imageHint": "community landscape"
+    },
+    {
+      "id": "news-1",
+      "description": "Community meeting",
+      "imageUrl": "https://picsum.photos/seed/news1/600/400",
+      "imageHint": "community meeting"
+    },
+    {
+      "id": "news-2",
+      "description": "Gardening event",
+      "imageUrl": "https://picsum.photos/seed/news2/600/400",
+      "imageHint": "gardening park"
+    }
+  ]
 }

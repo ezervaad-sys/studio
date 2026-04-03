@@ -1,0 +1,32 @@
+export type TransactionType = 'income' | 'expense' | 'projected_income';
+
+export interface Transaction {
+  id: string;
+  date: string;
+  amount: number;
+  description: string;
+  type: TransactionType;
+  category: string;
+  payee?: string;
+  isProjected: boolean;
+  source: 'manual' | 'bank' | 'variable_sheet' | 'projection';
+}
+
+export interface Announcement {
+  id: string;
+  title: string;
+  content: string;
+  date: string;
+  urgent: boolean;
+  category: 'General' | 'Security' | 'Event' | 'Infrastructure';
+}
+
+export interface Inquiry {
+  id: string;
+  residentName: string;
+  email: string;
+  subject: string;
+  message: string;
+  status: 'pending' | 'in-progress' | 'resolved';
+  date: string;
+}
