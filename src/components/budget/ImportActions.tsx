@@ -1,9 +1,9 @@
 
 "use client";
 
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { Button } from "@/components/ui/button";
-import { Plus, Table as TableIcon, Banknote, Loader2, FileSpreadsheet } from "lucide-react";
+import { Plus, Table as TableIcon, Banknote, Loader2, FileSpreadsheet, Upload } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -16,6 +16,7 @@ import {
 import { Transaction } from "@/lib/types";
 import { categorizeBankTransaction } from "@/ai/flows/categorize-bank-transactions-flow";
 import { useToast } from "@/hooks/use-toast";
+import * as XLSX from "xlsx";
 
 interface ImportActionsProps {
   onImport: (newTransactions: Transaction[], source: 'bank' | 'variable') => void;
@@ -24,134 +25,138 @@ interface ImportActionsProps {
 export function ImportActions({ onImport }: ImportActionsProps) {
   const { toast } = useToast();
   const [isImporting, setIsImporting] = useState(false);
-  const [showSheetsDialog, setShowSheetsDialog] = useState(false);
+  const bankFileInputRef = useRef<HTMLInputElement>(null);
+  const variableFileInputRef = useRef<HTMLInputElement>(null);
 
-  const handleVariableSheetImport = async () => {
-    setIsImporting(true);
-    setShowSheetsDialog(false);
-    
-    // Simulate connection to a spreadsheet and data extraction
-    await new Promise(resolve => setTimeout(resolve, 2000));
-    
-    const mockVariableData: Transaction[] = [
-      {
-        id: `var-${Date.now()}-1`,
-        date: new Date().toISOString(),
-        amount: 4500,
-        description: 'תיקון מערכת השקיה - פארק מרכזי',
-        payee: 'גינון ונוי בע"מ',
-        category: 'Variable Expense',
-        type: 'expense',
-        isProjected: false,
-        source: 'variable_sheet'
-      },
-      {
-        id: `var-${Date.now()}-2`,
-        date: new Date().toISOString(),
-        amount: 1200,
-        description: 'רכישת חומרי הדברה עונתיים',
-        payee: 'סופר קלין',
-        category: 'Variable Expense',
-        type: 'expense',
-        isProjected: false,
-        source: 'variable_sheet'
-      },
-      {
-        id: `var-${Date.now()}-3`,
-        date: new Date().toISOString(),
-        amount: 3200,
-        description: 'תחזוקת תאורת רחוב - שלב א',
-        payee: 'חשמל ישיר',
-        category: 'Variable Expense',
-        type: 'expense',
-        isProjected: false,
-        source: 'variable_sheet'
-      }
-    ];
-
-    onImport(mockVariableData, 'variable');
-    setIsImporting(false);
-    toast({ 
-      title: "הייבוא מהגיליון הושלם", 
-      description: `יובאו ${mockVariableData.length} שורות של הוצאות משתנות בהצלחה.` 
+  const processFile = async (file: File): Promise<any[]> => {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const data = e.target?.result;
+        const workbook = XLSX.read(data, { type: "binary" });
+        const sheetName = workbook.SheetNames[0];
+        const sheet = workbook.Sheets[sheetName];
+        const json = XLSX.utils.sheet_to_json(sheet);
+        resolve(json);
+      };
+      reader.onerror = reject;
+      reader.readAsBinaryString(file);
     });
   };
 
-  const simulateBankImport = async () => {
+  const handleVariableFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
     setIsImporting(true);
-    
-    const rawBankData = [
-      { date: '2024-03-05', amount: 13625, desc: 'העברה - עזרה בגינון', type: 'credit' },
-      { date: '2024-03-02', amount: 2500, desc: 'הפקדה - עזרה בנקיון', type: 'credit' },
-      { date: '2024-03-10', amount: 500, desc: 'משיכת שיק #123', type: 'debit' },
-      { date: '2024-03-12', amount: 850, desc: 'קנייה בסופרמרקט', type: 'debit' },
-    ];
+    try {
+      const data = await processFile(file);
+      
+      const mapped: Transaction[] = data.map((row: any, index) => ({
+        id: `var-${Date.now()}-${index}`,
+        date: row["תאריך"] || row["Date"] || new Date().toISOString(),
+        amount: parseFloat(row["סכום"] || row["Amount"] || "0"),
+        description: row["תיאור"] || row["Description"] || "הוצאה ללא תיאור",
+        payee: row["מוטב"] || row["Payee"] || "",
+        category: 'Variable Expense',
+        type: 'expense',
+        isProjected: false,
+        source: 'variable_sheet'
+      })).filter(t => t.amount > 0);
 
-    const processed: Transaction[] = [];
+      onImport(mapped, 'variable');
+      toast({ 
+        title: "הייבוא הושלם", 
+        description: `יובאו ${mapped.length} שורות מהקובץ ${file.name}` 
+      });
+    } catch (error) {
+      toast({ variant: "destructive", title: "שגיאה בייבוא", description: "לא ניתן היה לקרוא את הקובץ." });
+    } finally {
+      setIsImporting(false);
+      if (variableFileInputRef.current) variableFileInputRef.current.value = "";
+    }
+  };
 
-    for (const raw of rawBankData) {
-      if (raw.desc.includes('משיכת שיק')) continue;
+  const handleBankFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
 
-      let category = 'Uncategorized';
-      try {
-        const aiResponse = await categorizeBankTransaction({ transactionDescription: raw.desc });
-        category = aiResponse.category;
-      } catch (e) {
-        console.error("AI Categorization failed", e);
+    setIsImporting(true);
+    try {
+      const data = await processFile(file);
+      const processed: Transaction[] = [];
+
+      toast({ title: "מעבד נתונים", description: "מסווג תנועות בעזרת AI..." });
+
+      for (let i = 0; i < data.length; i++) {
+        const row = data[i];
+        const description = row["תיאור"] || row["Description"] || row["פרטים"] || "";
+        const amount = parseFloat(row["סכום"] || row["Amount"] || row["חובה/זכות"] || "0");
+        const date = row["תאריך"] || row["Date"] || new Date().toISOString();
+
+        if (!description || amount === 0) continue;
+        if (description.includes('משיכת שיק')) continue;
+
+        let category = 'Uncategorized';
+        try {
+          const aiResponse = await categorizeBankTransaction({ transactionDescription: description });
+          category = aiResponse.category;
+        } catch (e) {
+          console.error("AI Categorization failed", e);
+        }
+
+        processed.push({
+          id: `bank-${Date.now()}-${i}`,
+          date: new Date(date).toISOString(),
+          amount: Math.abs(amount),
+          description,
+          type: amount < 0 ? 'expense' : 'income',
+          category: category as any,
+          isProjected: false,
+          source: 'bank'
+        });
       }
 
-      processed.push({
-        id: `bank-${Date.now()}-${Math.random()}`,
-        date: new Date(raw.date).toISOString(),
-        amount: raw.amount,
-        description: raw.desc,
-        type: raw.type === 'credit' ? 'income' : 'expense',
-        category: category as any,
-        isProjected: false,
-        source: 'bank'
-      });
+      onImport(processed, 'bank');
+      toast({ title: "סנכרון בנק הושלם", description: `עובדו ${processed.length} תנועות מהקובץ ${file.name}` });
+    } catch (error) {
+      toast({ variant: "destructive", title: "שגיאה בייבוא", description: "לא ניתן היה לעבד את תנועות הבנק." });
+    } finally {
+      setIsImporting(false);
+      if (bankFileInputRef.current) bankFileInputRef.current.value = "";
     }
-
-    onImport(processed, 'bank');
-    setIsImporting(false);
-    toast({ title: "תנועות בנק עודכנו", description: "תנועות הבנק נסרקו וקוטלגו בעזרת AI" });
   };
 
   return (
     <div className="flex flex-wrap gap-4 mb-8">
-      <Dialog open={showSheetsDialog} onOpenChange={setShowSheetsDialog}>
-        <DialogTrigger asChild>
-          <Button 
-            disabled={isImporting}
-            className="bg-accent hover:bg-accent/90 text-white"
-          >
-            {isImporting ? <Loader2 className="ml-2 h-4 w-4 animate-spin" /> : <TableIcon className="ml-2 h-4 w-4" />}
-            ייבוא הוצאות (Google Sheets)
-          </Button>
-        </DialogTrigger>
-        <DialogContent className="sm:max-w-[425px]" dir="rtl">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <FileSpreadsheet className="h-5 w-5 text-green-600" />
-              ייבוא מגיליון הוצאות משתנות
-            </DialogTitle>
-            <DialogDescription>
-              המערכת תסנכרן את הנתונים מגיליון ה-Sheets המקושר של ועד היישוב.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="py-4 border-2 border-dashed border-muted rounded-lg flex flex-col items-center justify-center gap-2 bg-muted/20">
-             <FileSpreadsheet className="h-8 w-8 text-muted-foreground" />
-             <p className="text-xs text-muted-foreground font-medium">עזר_הוצאות_משתנות_2024.xlsx</p>
-          </div>
-          <DialogFooter className="sm:justify-start">
-            <Button onClick={handleVariableSheetImport} className="w-full bg-accent">סנכרן עכשיו</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {/* Hidden Inputs */}
+      <input 
+        type="file" 
+        ref={variableFileInputRef} 
+        className="hidden" 
+        accept=".xlsx, .xls, .csv" 
+        onChange={handleVariableFileChange}
+      />
+      <input 
+        type="file" 
+        ref={bankFileInputRef} 
+        className="hidden" 
+        accept=".xlsx, .xls, .csv" 
+        onChange={handleBankFileChange}
+      />
+
+      <Button 
+        disabled={isImporting}
+        className="bg-accent hover:bg-accent/90 text-white"
+        onClick={() => variableFileInputRef.current?.click()}
+      >
+        {isImporting ? <Loader2 className="ml-2 h-4 w-4 animate-spin" /> : <Upload className="ml-2 h-4 w-4" />}
+        ייבוא הוצאות (Excel/CSV)
+      </Button>
 
       <Button 
         variant="outline"
-        onClick={simulateBankImport} 
+        onClick={() => bankFileInputRef.current?.click()} 
         disabled={isImporting}
         className="border-primary text-primary"
       >
