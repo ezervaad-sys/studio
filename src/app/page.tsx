@@ -94,14 +94,14 @@ export default function DashboardPage() {
 
   return (
     <div className="flex flex-col gap-8" dir="rtl">
-      {/* Hero Section - Matched to Logo Background */}
+      {/* Hero Section - Perfectly integrated with the white background of the logo */}
       <div className="relative overflow-hidden rounded-2xl bg-white border p-8 shadow-sm">
         <div className="relative z-10 flex flex-col md:flex-row items-center gap-8">
-          {/* Logo Container - Seamless integration with the white background */}
-          <div className="relative h-40 w-64 shrink-0 overflow-hidden">
+          {/* Logo Container - Clean, unrounded, centered integration */}
+          <div className="relative h-48 w-72 shrink-0">
             <Image 
-              src={logoImage?.imageUrl || "https://picsum.photos/seed/ezer-logo/400/300"} 
-              alt={logoImage?.description || "לוגו יישוב עזר"} 
+              src={logoImage?.imageUrl || "https://i.postimg.cc/zf65JD5T/logo11.jpg"} 
+              alt={logoImage?.description || "לוגו מרכז כפרי עזר"} 
               fill 
               className="object-contain"
               priority
@@ -113,13 +113,13 @@ export default function DashboardPage() {
               <MapPin className="h-4 w-4" />
               <span>מועצה אזורית באר טוביה</span>
             </div>
-            <h1 className="text-4xl font-black tracking-tight text-primary md:text-5xl">יישוב עזר</h1>
+            <h1 className="text-4xl font-black tracking-tight text-primary md:text-5xl">מרכז כפרי עזר</h1>
             <p className="text-lg text-muted-foreground font-medium max-w-xl">
-              ברוכים הבאים למערכת "עזר קישור" - הבית הדיגיטלי לניהול התקציב, הפניות והקהילה של יישוב עזר.
+              ברוכים הבאים למערכת "עזר קישור" - הבית הדיגיטלי לניהול התקציב, הפניות והקהילה של מרכז כפרי עזר.
             </p>
           </div>
         </div>
-        {/* Subtle decorative circles with low opacity */}
+        {/* Subtle decorative elements */}
         <div className="absolute -left-20 -top-20 h-64 w-64 rounded-full bg-primary/5 blur-3xl" />
         <div className="absolute -right-20 -bottom-20 h-64 w-64 rounded-full bg-accent/5 blur-3xl" />
       </div>

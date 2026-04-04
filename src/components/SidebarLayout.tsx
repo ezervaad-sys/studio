@@ -1,3 +1,4 @@
+
 "use client";
 
 import * as React from "react";
@@ -99,7 +100,7 @@ export function SidebarLayout({ children }: { children: React.ReactNode }) {
               ועד
             </div>
             <div className="flex flex-col">
-              <span className="text-xs font-semibold">ועד היישוב עזר</span>
+              <span className="text-xs font-semibold">ועד מרכז כפרי עזר</span>
               <span className="text-[10px] text-muted-foreground">מצב מנהל</span>
             </div>
           </div>
@@ -115,7 +116,7 @@ export function SidebarLayout({ children }: { children: React.ReactNode }) {
           </div>
           <div className="flex items-center gap-4">
             <Button variant="outline" size="sm" className="hidden sm:flex border-primary text-primary hover:bg-primary/5">
-              ישוב עזר
+              מרכז כפרי עזר
             </Button>
           </div>
         </header>

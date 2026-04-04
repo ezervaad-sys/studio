@@ -6,8 +6,8 @@ import { Toaster } from '@/components/ui/toaster';
 import { FirebaseClientProvider } from '@/firebase/client-provider';
 
 export const metadata: Metadata = {
-  title: 'עזר קישור - ניהול ישוב חכם',
-  description: 'מערכת ניהול תקציב וקהילה לישוב עזר',
+  title: 'עזר קישור - ניהול מרכז כפרי עזר',
+  description: 'מערכת ניהול תקציב וקהילה למרכז כפרי עזר',
 };
 
 export default function RootLayout({
