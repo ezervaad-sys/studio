@@ -1,3 +1,4 @@
+
 export type TransactionType = 'income' | 'expense' | 'projected_income';
 
 export interface Transaction {
@@ -16,9 +17,13 @@ export interface Announcement {
   id: string;
   title: string;
   content: string;
-  date: string;
+  postDate: string;
+  expirationDate?: string;
   urgent: boolean;
   category: 'General' | 'Security' | 'Event' | 'Infrastructure';
+  authorId: string;
+  status: string;
+  isPinned: boolean;
 }
 
 export interface Inquiry {

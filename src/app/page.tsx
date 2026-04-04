@@ -18,7 +18,8 @@ import {
   Zap, 
   Trash2,
   Bell,
-  Loader2
+  Loader2,
+  Clock
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
@@ -35,17 +36,30 @@ export default function DashboardPage() {
     return generateProjectedIncomes(new Date().getFullYear());
   }, []);
 
-  // Firestore Announcements Subscription - Only starts after user is authenticated
+  // Firestore Announcements Subscription
   const announcementsQuery = useMemoFirebase(() => {
     if (!db || !user) return null;
     return query(
       collection(db, "bulletin_board_posts"), 
       orderBy("postDate", "desc"),
-      limit(5)
+      limit(10) // Fetch a bit more to handle client-side expiry filtering
     );
   }, [db, user]);
 
-  const { data: announcements, isLoading } = useCollection<Announcement>(announcementsQuery);
+  const { data: rawAnnouncements, isLoading } = useCollection<Announcement>(announcementsQuery);
+
+  const announcements = useMemo(() => {
+    if (!rawAnnouncements) return [];
+    const now = new Date();
+    return rawAnnouncements.filter(item => {
+      if (item.expirationDate) {
+        const expiration = new Date(item.expirationDate);
+        const cleanupTime = new Date(expiration.getTime() + 24 * 60 * 60 * 1000);
+        if (now > cleanupTime) return false;
+      }
+      return true;
+    }).slice(0, 5); // Final top 5
+  }, [rawAnnouncements]);
 
   const getCategoryIcon = (item: Announcement) => {
     const title = item.title.toLowerCase();
@@ -100,7 +114,7 @@ export default function DashboardPage() {
               <div className="flex justify-center py-8">
                 <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
               </div>
-            ) : !announcements || announcements.length === 0 ? (
+            ) : announcements.length === 0 ? (
               <p className="text-center py-8 text-muted-foreground text-sm">אין עדכונים חדשים להצגה.</p>
             ) : (
               announcements.map((item) => (
@@ -118,12 +132,20 @@ export default function DashboardPage() {
                       </span>
                       <h3 className="font-bold text-sm">{item.title}</h3>
                     </div>
-                    {item.urgent && (
-                      <div className="flex items-center gap-1 text-expense animate-pulse">
-                        <Bell className="h-3.5 w-3.5" />
-                        <span className="text-[10px] font-bold">דחוף</span>
-                      </div>
-                    )}
+                    <div className="flex flex-col items-end gap-1">
+                      {item.urgent && (
+                        <div className="flex items-center gap-1 text-expense animate-pulse">
+                          <Bell className="h-3.5 w-3.5" />
+                          <span className="text-[10px] font-bold">דחוף</span>
+                        </div>
+                      )}
+                      {item.expirationDate && (
+                        <div className="flex items-center gap-1 text-orange-600">
+                          <Clock className="h-3 w-3" />
+                          <span className="text-[9px] font-bold">בתוקף עד {new Date(item.expirationDate).toLocaleDateString('he-IL')}</span>
+                        </div>
+                      )}
+                    </div>
                   </div>
                   <p className="text-xs text-muted-foreground line-clamp-2 pr-8">{item.content}</p>
                   <div className="flex items-center justify-between mt-3">

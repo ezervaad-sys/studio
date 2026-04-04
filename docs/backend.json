@@ -1,3 +1,4 @@
+
 {
   "entities": {
     "User": {
@@ -218,6 +219,11 @@
           "type": "string",
           "description": "The date and time when the post was created or published.",
           "format": "date-time"
+        },
+        "expirationDate": {
+          "type": "string",
+          "description": "Optional date when the post is no longer relevant. System will delete 24h after this date.",
+          "format": "date"
         },
         "lastUpdatedDate": {
           "type": "string",
@@ -448,7 +454,6 @@
           ]
         }
       }
-    ],
-    "reasoning": "The Firestore structure is designed to be secure, scalable, and debuggable, strictly adhering to the core design principles and strategy mandates. \n\n**Authorization Independence (CRITICAL):** This is achieved primarily through the use of dedicated, denormalized role collections: `/roles_admin/{userId}` and `/roles_community_leader/{userId}`. Instead of performing expensive and rule-breaking `get()` operations on the `/users/{userId}` document to check a user's role, security rules will use `exists()` checks on these role collections. This ensures atomic authorization decisions and simplifies rule evaluation. For documents like `BulletinBoardPost` and `CommunityInquiry`, critical authorization identifiers such as `authorId`, `submitterId`, and `assignedToUserId` are stored directly within the document, eliminating the need for `get()` calls to determine immediate ownership or responsibility. \n\n**Structural Segregation (Homogeneous Security Posture):**\n\n*   **Financial Data (`TransactionCategory`, `ProjectedIncome`, `FinancialTransaction`):** All financial collections are secured with a single, restrictive posture, allowing read/write access only to `CommunityLeader` and `Admin` roles. This keeps all sensitive financial information segregated from general user access.\n*   **Public/Restricted Content (`BulletinBoardPost`):** While `BulletinBoardPost` uses a single collection, its `status` field combined with security rules effectively creates logical segregation. Published posts are globally readable by all authenticated users, while draft or archived posts are accessible only to `CommunityLeader`s and `Admin`s.\n*   **User-Specific & Collaborative Data (`CommunityInquiry`):** `CommunityInquiry` is designed to allow residents to read/update their own inquiries, while `CommunityLeader`s and `Admin`s have broader access. This is managed within a single collection, with rules checking `submitterId`, `assignedToUserId`, or the user's global role.\n\n**QAPs (Rules are not Filters):**\n\n*   **Financial Data:** For financial collections, the QAP is satisfied by restricting `list` access entirely to `CommunityLeader`s and `Admin`s. This means no unprivileged user can even attempt to list documents in these collections, preventing data leakage.\n*   **Bulletin Board Posts:** For `Resident` users, `list` operations on `/bulletin_board_posts` are strictly enforced by rules to only return documents where `status == 'Published'`. This is a fixed, non-bypassable constraint enforced by the rule engine, satisfying QAPs. `CommunityLeader`s and `Admin`s, by contrast, have full `list` access.\n*   **Community Inquiries:** For `Resident`s, `list` operations on `/community_inquiries` are constrained by rules to only return documents where `submitterId == request.auth.uid`. For `CommunityLeader`s and `Admin`s, full `list` access is provided, enabling them to oversee all inquiries. This robust QAP implementation ensures that client-side queries will only ever return data that the requesting user is explicitly authorized to view.\n\n**Overall:** The structure prioritizes direct field checks and denormalized role data to avoid expensive `get()` calls, enabling efficient and easily auditable security rules. The consistent use of wildcards like `{userId}` and `{postId}`, along with explicit `status` fields, further enhances predictability and debuggability."
+    ]
   }
 }
