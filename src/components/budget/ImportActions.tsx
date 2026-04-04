@@ -146,7 +146,7 @@ export function ImportActions({ onImport }: ImportActionsProps) {
 
       const headers = rawRows[headerRowIndex].map(h => String(h || "").trim());
       
-      // זיהוי אינדקסים מדויק בלבד
+      // זיהוי אינדקסים מדויק בלבד - התאמה מלאה למילים שצוינו
       const dateIdx = headers.findIndex(h => h === "תאריך");
       const descIdx = headers.findIndex(h => h === "תיאור");
       const typeIdx = headers.findIndex(h => h === "סוג פעולה");
