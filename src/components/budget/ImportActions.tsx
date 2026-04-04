@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useRef } from "react";
@@ -32,10 +31,21 @@ export function ImportActions({ onImport }: ImportActionsProps) {
   const findValue = (row: any, patterns: string[]): any => {
     const keys = Object.keys(row);
     for (const pattern of patterns) {
-      const foundKey = keys.find(k => k.includes(pattern) || pattern.includes(k));
+      const foundKey = keys.find(k => 
+        String(k).toLowerCase().includes(pattern.toLowerCase()) || 
+        pattern.toLowerCase().includes(String(k).toLowerCase())
+      );
       if (foundKey) return row[foundKey];
     }
     return null;
+  };
+
+  // ניקוי סכום מתווים שאינם מספרים (פסיקים, סימן שקל וכו')
+  const parseAmount = (val: any): number => {
+    if (val === undefined || val === null) return 0;
+    const cleanStr = String(val).replace(/,/g, '').replace(/₪/g, '').replace(/[^\d.-]/g, '').trim();
+    const num = parseFloat(cleanStr);
+    return isNaN(num) ? 0 : num;
   };
 
   const processFile = async (file: File): Promise<any[]> => {
@@ -47,8 +57,9 @@ export function ImportActions({ onImport }: ImportActionsProps) {
           const workbook = XLSX.read(data, { type: "array" });
           const sheetName = workbook.SheetNames[0];
           const sheet = workbook.Sheets[sheetName];
+          // הקפדה על קריאת תאריכים כראוי
           const json = XLSX.utils.sheet_to_json(sheet, { raw: false, dateNF: 'yyyy-mm-dd' });
-          console.log("Parsed Excel Data (First row):", json[0]);
+          console.log("Parsed Sheet Data Sample:", json.slice(0, 3));
           resolve(json);
         } catch (err) {
           reject(err);
@@ -68,26 +79,25 @@ export function ImportActions({ onImport }: ImportActionsProps) {
       const data = await processFile(file);
       
       const mapped: Transaction[] = data.map((row: any, index) => {
-        const amountVal = findValue(row, ["סכום", "Amount", "סה\"כ", "סהכ", "Value"]);
+        const amountVal = findValue(row, ["סכום", "Amount", "סה\"כ", "Value", "חובה", "Debit"]);
         const dateVal = findValue(row, ["תאריך", "Date", "יום"]);
-        const descVal = findValue(row, ["תיאור", "Description", "פרטים", "Details", "ספק", "מוטב"]);
+        const descVal = findValue(row, ["תיאור", "Description", "פרטים", "Details", "ספק", "מוטב", "פעולה"]);
         
-        if (!amountVal) return null;
+        const amount = Math.abs(parseAmount(amountVal));
+        if (amount === 0) return null;
 
-        const amount = Math.abs(parseFloat(String(amountVal).replace(/[^0-9.-]+/g, "")));
-        
         return {
           id: `var-${Date.now()}-${index}`,
           date: dateVal ? new Date(dateVal).toISOString() : new Date().toISOString(),
           amount: amount,
-          description: descVal || "הוצאה ללא תיאור",
+          description: String(descVal || "הוצאה ללא תיאור"),
           payee: findValue(row, ["מוטב", "Payee", "שם"]) || "",
           category: 'Variable Expense',
           type: 'expense',
           isProjected: false,
           source: 'variable_sheet'
         };
-      }).filter((t): t is Transaction => t !== null && t.amount > 0);
+      }).filter((t): t is Transaction => t !== null);
 
       onImport(mapped, 'variable');
       toast({ 
@@ -116,27 +126,44 @@ export function ImportActions({ onImport }: ImportActionsProps) {
 
       for (let i = 0; i < data.length; i++) {
         const row = data[i];
-        const description = findValue(row, ["תיאור", "Description", "פרטים", "Details", "פעולה"]);
-        const amountVal = findValue(row, ["סכום", "Amount", "חובה/זכות", "זכות/חובה", "זכות", "חובה", "סהכ"]);
-        const dateVal = findValue(row, ["תאריך", "Date", "יום"]);
-
-        if (!amountVal || !description) continue;
-
-        let amount = parseFloat(String(amountVal).replace(/[^0-9.-]+/g, ""));
         
-        // טיפול במקרה של עמודות נפרדות לזכות וחובה (נפוץ בבנקים)
-        const creditVal = findValue(row, ["זכות", "Credit"]);
-        const debitVal = findValue(row, ["חובה", "Debit"]);
-        if (creditVal && !isNaN(parseFloat(String(creditVal)))) amount = Math.abs(parseFloat(String(creditVal)));
-        if (debitVal && !isNaN(parseFloat(String(debitVal)))) amount = -Math.abs(parseFloat(String(debitVal)));
+        // זיהוי עמודות
+        const description = findValue(row, ["תיאור", "Description", "פרטים", "Details", "פעולה", "שם פעולה"]);
+        const dateVal = findValue(row, ["תאריך", "Date", "יום"]);
+        
+        // חישוב סכום - בודקים אם יש עמודות נפרדות לזכות וחובה
+        const creditVal = parseAmount(findValue(row, ["זכות", "Credit", "הכנסה"]));
+        const debitVal = parseAmount(findValue(row, ["חובה", "Debit", "הוצאה"]));
+        const amountVal = parseAmount(findValue(row, ["סכום", "Amount", "Value", "סהכ"]));
 
-        if (amount === 0) continue;
+        let finalAmount = 0;
+        let type: Transaction['type'] = 'expense';
+
+        if (creditVal !== 0 || debitVal !== 0) {
+          // אם יש הפרדה ברורה בין עמודות חובה וזכות
+          if (creditVal !== 0) {
+            finalAmount = creditVal;
+            type = 'income';
+          } else {
+            finalAmount = debitVal;
+            type = 'expense';
+          }
+        } else {
+          // אם יש עמודת סכום אחת, הסוג נקבע לפי הסימן (מינוס/פלוס)
+          finalAmount = amountVal;
+          type = amountVal < 0 ? 'expense' : 'income';
+        }
+
+        if (finalAmount === 0 || !description) continue;
         if (String(description).includes('משיכת שיק')) continue;
 
         let category = 'Uncategorized';
         try {
-          const aiResponse = await categorizeBankTransaction({ transactionDescription: String(description) });
-          category = aiResponse.category;
+          // קריאה ל-AI רק אם יש תיאור משמעותי
+          if (String(description).length > 2) {
+            const aiResponse = await categorizeBankTransaction({ transactionDescription: String(description) });
+            category = aiResponse.category;
+          }
         } catch (e) {
           console.error("AI Categorization failed for row:", description, e);
         }
@@ -144,9 +171,9 @@ export function ImportActions({ onImport }: ImportActionsProps) {
         processed.push({
           id: `bank-${Date.now()}-${i}`,
           date: dateVal ? new Date(dateVal).toISOString() : new Date().toISOString(),
-          amount: Math.abs(amount),
+          amount: Math.abs(finalAmount),
           description: String(description),
-          type: amount < 0 ? 'expense' : 'income',
+          type: type,
           category: category as any,
           isProjected: false,
           source: 'bank'
