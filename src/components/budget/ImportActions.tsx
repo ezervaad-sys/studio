@@ -130,7 +130,6 @@ export function ImportActions({ onImport }: ImportActionsProps) {
       let headerRowIndex = -1;
       const targetKeywords = ["תאריך", "תיאור", "חובה", "זכות"];
       
-      // חיפוש שורת הכותרות
       for (let i = 0; i < Math.min(rawRows.length, 50); i++) {
         const row = (rawRows[i] || []).map(c => String(c || "").trim());
         const matchCount = targetKeywords.filter(k => row.some(cell => cell === k || cell.includes(k))).length;
@@ -169,12 +168,10 @@ export function ImportActions({ onImport }: ImportActionsProps) {
         if (ignoreKeywords.some(keyword => fullDesc.includes(keyword))) continue;
 
         // 2. קריאת סכומים אך ורק מעמודות חובה וזכות - התעלמות מוחלטת מכל עמודה אחרת (כולל יתרה)
-        // אנחנו מוודאים שהאינדקסים שאנחנו קוראים מהם אינם האינדקס של עמודת היתרה
         const creditVal = (creditIdx !== -1 && creditIdx !== balanceIdx) ? Math.abs(parseAmount(row[creditIdx])) : 0;
         const debitVal = (debitIdx !== -1 && debitIdx !== balanceIdx) ? Math.abs(parseAmount(row[debitIdx])) : 0;
 
         // 3. הגנה קריטית: אם אין ערך בחובה או בזכות - דלג מיד.
-        // זה מבטיח ששורות כמו "יתרת פתיחה" שיש בהן רק יתרה (ולא תנועה) יסוננו.
         if (creditVal === 0 && debitVal === 0) continue;
 
         let amount = 0;
