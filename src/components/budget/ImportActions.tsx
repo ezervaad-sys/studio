@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useRef } from "react";
@@ -27,7 +28,7 @@ export function ImportActions({ onImport }: ImportActionsProps) {
   const bankFileInputRef = useRef<HTMLInputElement>(null);
   const variableFileInputRef = useRef<HTMLInputElement>(null);
 
-  // ניקוי ופיענוח מספרים (כולל טיפול בפסיקים, ₪, סוגריים ונקודה עשרונית)
+  // פונקציה חסינה לפיענוח מספרים כולל פורמטים ישראליים/אירופאים
   const parseAmount = (val: any): number => {
     if (val === undefined || val === null || val === "") return 0;
     if (typeof val === 'number') return val;
@@ -35,13 +36,32 @@ export function ImportActions({ onImport }: ImportActionsProps) {
     let str = String(val).trim();
     if (!str) return 0;
 
-    // הסרת פסיקים של אלפים וסימני מטבע
     const isNegative = str.includes('(') || str.includes('-');
-    const cleanStr = str.replace(/[^\d.]/g, ''); 
-    const num = parseFloat(cleanStr);
     
-    if (isNaN(num)) return 0;
-    return isNegative ? -num : num;
+    // הסרת סימני מטבע ורווחים
+    let cleaned = str.replace(/[₪$\s]/g, '');
+    
+    // טיפול בפסיקים ונקודות (אלפים מול עשרוני)
+    if (cleaned.includes(',') && cleaned.includes('.')) {
+        // אם הנקודה אחרי הפסיק (1,234.56) - מחק פסיק
+        if (cleaned.lastIndexOf('.') > cleaned.lastIndexOf(',')) {
+            cleaned = cleaned.replace(/,/g, '');
+        } else {
+            // אם הפסיק אחרי הנקודה (1.234,56) - מחק נקודה והפוך פסיק לנקודה
+            cleaned = cleaned.replace(/\./g, '').replace(/,/g, '.');
+        }
+    } else if (cleaned.includes(',')) {
+        // אם יש רק פסיק, נבדוק אם הוא נראה כמו מפריד אלפים (3 ספרות אחריו)
+        const parts = cleaned.split(',');
+        if (parts[parts.length - 1].length === 3) {
+            cleaned = cleaned.replace(/,/g, '');
+        } else {
+            cleaned = cleaned.replace(/,/g, '.');
+        }
+    }
+
+    const num = parseFloat(cleaned);
+    return isNaN(num) ? 0 : (isNegative ? -Math.abs(num) : Math.abs(num));
   };
 
   const processFileRaw = async (file: File): Promise<any[][]> => {
@@ -130,13 +150,13 @@ export function ImportActions({ onImport }: ImportActionsProps) {
     try {
       const rawRows = await processFileRaw(file);
       
-      // חיפוש שורת הכותרת לפי העמודות המדויקות שצוינו
+      // הגדרת עמודות היעד כפי שציין המשתמש
       const bankHeaders = ["תאריך", "תיאור", "חובה", "זכות"];
       let headerRowIndex = -1;
       
       for (let i = 0; i < Math.min(rawRows.length, 50); i++) {
+        if (!rawRows[i]) continue;
         const row = rawRows[i].map(c => String(c || "").trim());
-        // מחפשים שורה שמכילה לפחות 3 מהכותרות המרכזיות
         const matches = bankHeaders.filter(h => row.includes(h));
         if (matches.length >= 3) {
           headerRowIndex = i;
@@ -150,54 +170,48 @@ export function ImportActions({ onImport }: ImportActionsProps) {
 
       const headers = rawRows[headerRowIndex].map(h => String(h || "").trim());
       
-      // מיפוי מדויק של עמודות
+      // מיפוי מדויק של אינדקסים
       const dateIdx = headers.indexOf("תאריך");
       const descIdx = headers.indexOf("תיאור");
       const typeIdx = headers.indexOf("סוג פעולה");
       const debitIdx = headers.indexOf("חובה");
       const creditIdx = headers.indexOf("זכות");
-      const balanceIdx = headers.indexOf("יתרה"); // נשתמש בזה כדי לוודא שאנחנו *לא* לוקחים את היתרה בטעות
+      const balanceIdx = headers.indexOf("יתרה"); // קריטי: נזהה כדי להתעלם
 
       const processed: Transaction[] = [];
       const dataRows = rawRows.slice(headerRowIndex + 1);
-
-      toast({ title: "מעבד נתונים", description: `נמצאו ${dataRows.length} שורות פוטנציאליות...` });
 
       for (let i = 0; i < dataRows.length; i++) {
         const row = dataRows[i];
         if (!row || row.length === 0) continue;
 
         const dateVal = row[dateIdx];
-        // שילוב של סוג פעולה ותיאור לתיאור מלא
         const actionType = String(row[typeIdx] || "").trim();
         const mainDesc = String(row[descIdx] || "").trim();
         const rawDesc = [actionType, mainDesc].filter(Boolean).join(" - ");
         
-        const creditVal = parseAmount(row[creditIdx]);
-        const debitVal = parseAmount(row[debitIdx]);
+        // חשוב: אנחנו קוראים רק מחובה/זכות ומתעלמים מהיתרה
+        const creditVal = Math.abs(parseAmount(row[creditIdx]));
+        const debitVal = Math.abs(parseAmount(row[debitIdx]));
 
-        // דילוג על שורות ללא תאריך או ללא סכום
         if (!dateVal || (creditVal === 0 && debitVal === 0)) continue;
-        
-        // התעלמות משורות סיכום או משיכת שיקים אם נדרש
         if (rawDesc.includes('משיכת שיק')) continue;
 
         let amount = 0;
         let type: Transaction['type'] = 'expense';
 
-        // זיהוי אם מדובר בהכנסה או הוצאה
         if (creditVal !== 0) {
-          amount = Math.abs(creditVal);
+          amount = creditVal;
           type = 'income';
         } else if (debitVal !== 0) {
-          amount = Math.abs(debitVal);
+          amount = debitVal;
           type = 'expense';
         }
 
-        // הגנה נוספת: אם בטעות נלקח סכום היתרה
-        if (balanceIdx !== -1) {
-            const balanceVal = Math.abs(parseAmount(row[balanceIdx]));
-            // אם היתרה והסכום זהים, והסכום חשוד כעצום, יש לבדוק שוב (אופציונלי)
+        // הגנה נוספת מפני סכומים לא הגיוניים (למשל אם היתרה נכנסה בטעות)
+        if (balanceIdx !== -1 && amount === Math.abs(parseAmount(row[balanceIdx])) && amount > 100000) {
+            // אם הסכום זהה ליתרה והוא גדול מאוד, כנראה שיש בעיה במבנה השורה - נדלג
+            continue;
         }
 
         if (amount === 0) continue;
