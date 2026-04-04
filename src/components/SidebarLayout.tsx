@@ -12,6 +12,7 @@ import {
   Menu,
   ChevronRight,
   TrendingUp,
+  Info,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -51,6 +52,11 @@ const navItems = [
     title: "פניות תושבים",
     icon: MessageSquare,
     href: "/inquiries",
+  },
+  {
+    title: "מידע שימושי",
+    icon: Info,
+    href: "/useful-info",
   },
 ];
 
