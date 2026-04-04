@@ -1,13 +1,28 @@
+
 "use client";
 
 import { useState, useEffect } from "react";
 import { Transaction, Announcement } from "@/lib/types";
-import { filterAndProcessTransactions, generateProjectedIncomes } from "@/lib/finance-utils";
+import { generateProjectedIncomes } from "@/lib/finance-utils";
 import { FinancialOverview } from "@/components/budget/FinancialOverview";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Megaphone, AlertCircle, ChevronLeft } from "lucide-react";
+import { 
+  Megaphone, 
+  AlertCircle, 
+  ChevronLeft, 
+  ShieldAlert, 
+  Construction, 
+  PartyPopper, 
+  Info, 
+  Sprout, 
+  Droplets, 
+  Zap, 
+  Trash2,
+  Bell
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
+import { cn } from "@/lib/utils";
 
 export default function DashboardPage() {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
@@ -35,12 +50,47 @@ export default function DashboardPage() {
         date: '2024-03-12',
         urgent: false,
         category: 'Infrastructure'
+      },
+      {
+        id: '3',
+        title: 'הפסקת מים יזומה',
+        content: 'עקב פיצוץ בצינור הראשי, תהיה הפסקת מים בין השעות 14:00 ל-16:00.',
+        date: '2024-03-10',
+        urgent: false,
+        category: 'Infrastructure'
       }
     ]);
   }, []);
 
+  const getCategoryIcon = (item: Announcement) => {
+    const title = item.title.toLowerCase();
+    const content = item.content.toLowerCase();
+    
+    // מנגנון זיהוי אייקון לפי מילות מפתח
+    if (title.includes('גזם') || title.includes('גינון') || content.includes('גזם')) return <Sprout className="h-4 w-4" />;
+    if (title.includes('מים') || content.includes('מים')) return <Droplets className="h-4 w-4" />;
+    if (title.includes('חשמל') || content.includes('חשמל')) return <Zap className="h-4 w-4" />;
+    if (title.includes('אשפה') || title.includes('פסולת')) return <Trash2 className="h-4 w-4" />;
+
+    switch (item.category) {
+      case 'Security': return <ShieldAlert className="h-4 w-4" />;
+      case 'Infrastructure': return <Construction className="h-4 w-4" />;
+      case 'Event': return <PartyPopper className="h-4 w-4" />;
+      default: return <Info className="h-4 w-4" />;
+    }
+  };
+
+  const getCategoryColor = (category: Announcement['category']) => {
+    switch (category) {
+      case 'Security': return 'text-red-600 bg-red-100';
+      case 'Infrastructure': return 'text-orange-600 bg-orange-100';
+      case 'Event': return 'text-purple-600 bg-purple-100';
+      default: return 'text-blue-600 bg-blue-100';
+    }
+  };
+
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-8" dir="rtl">
       <div className="flex flex-col gap-2">
         <h1 className="text-3xl font-extrabold tracking-tight text-primary">שלום, ועד עזר</h1>
         <p className="text-muted-foreground">סקירה כללית של מצב היישוב והתקציב להיום.</p>
@@ -51,7 +101,7 @@ export default function DashboardPage() {
       <div className="grid gap-6 md:grid-cols-2">
         <Card className="border-none shadow-md">
           <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle className="flex items-center gap-2">
+            <CardTitle className="flex items-center gap-2 text-lg">
               <Megaphone className="h-5 w-5 text-accent" />
               חדשות ועדכונים אחרונים
             </CardTitle>
@@ -66,16 +116,31 @@ export default function DashboardPage() {
               <div 
                 key={item.id} 
                 className={cn(
-                  "p-4 rounded-lg border-r-4 transition-all",
-                  item.urgent ? "bg-red-50 border-expense" : "bg-blue-50/50 border-primary"
+                  "p-4 rounded-lg border-r-4 transition-all relative group overflow-hidden",
+                  item.urgent ? "bg-red-50 border-expense" : "bg-muted/30 border-primary/40 hover:bg-muted/50"
                 )}
               >
-                <div className="flex justify-between items-start mb-1">
-                  <h3 className="font-bold text-sm">{item.title}</h3>
-                  {item.urgent && <AlertCircle className="h-4 w-4 text-expense" />}
+                <div className="flex justify-between items-start mb-2">
+                  <div className="flex items-center gap-2">
+                    <span className={cn("p-1.5 rounded-md", getCategoryColor(item.category))}>
+                      {getCategoryIcon(item)}
+                    </span>
+                    <h3 className="font-bold text-sm">{item.title}</h3>
+                  </div>
+                  {item.urgent && (
+                    <div className="flex items-center gap-1 text-expense animate-pulse">
+                      <Bell className="h-3.5 w-3.5" />
+                      <span className="text-[10px] font-bold">דחוף</span>
+                    </div>
+                  )}
                 </div>
-                <p className="text-xs text-muted-foreground line-clamp-2">{item.content}</p>
-                <span className="text-[10px] text-muted-foreground mt-2 block">{item.date}</span>
+                <p className="text-xs text-muted-foreground line-clamp-2 pr-8">{item.content}</p>
+                <div className="flex items-center justify-between mt-3">
+                  <span className="text-[10px] text-muted-foreground">{item.date}</span>
+                  <Link href="/bulletin" className="text-[10px] text-primary font-bold hover:underline opacity-0 group-hover:opacity-100 transition-opacity">
+                    קרא עוד
+                  </Link>
+                </div>
               </div>
             ))}
           </CardContent>
@@ -83,11 +148,10 @@ export default function DashboardPage() {
 
         <Card className="border-none shadow-md">
           <CardHeader>
-            <CardTitle>סטטוס פניות תושבים</CardTitle>
+            <CardTitle className="text-lg">סטטוס פניות תושבים</CardTitle>
           </CardHeader>
           <CardContent className="flex flex-col items-center justify-center py-8">
              <div className="relative h-32 w-32 mb-4">
-               {/* Simplified circular progress visual */}
                <svg className="h-full w-full" viewBox="0 0 100 100">
                  <circle cx="50" cy="50" r="45" fill="none" stroke="hsl(var(--muted))" strokeWidth="8" />
                  <circle cx="50" cy="50" r="45" fill="none" stroke="hsl(var(--primary))" strokeWidth="8" strokeDasharray="210 283" strokeLinecap="round" />
@@ -120,5 +184,3 @@ export default function DashboardPage() {
     </div>
   );
 }
-
-import { cn } from "@/lib/utils";
