@@ -28,10 +28,13 @@ import { cn } from "@/lib/utils";
 import { useCollection, useFirestore, useMemoFirebase, useUser } from "@/firebase";
 import { collection, query, orderBy, limit } from "firebase/firestore";
 import Image from "next/image";
+import { PlaceHolderImages } from "@/lib/placeholder-images";
 
 export default function DashboardPage() {
   const db = useFirestore();
   const { user } = useUser();
+
+  const logoImage = PlaceHolderImages.find(img => img.id === 'ezer-logo');
 
   // Budget data
   const transactions = useMemo(() => {
@@ -96,11 +99,11 @@ export default function DashboardPage() {
         <div className="relative z-10 flex flex-col md:flex-row items-center gap-8">
           <div className="relative h-32 w-32 shrink-0 overflow-hidden rounded-full border-4 border-white shadow-xl bg-white">
             <Image 
-              src="https://picsum.photos/seed/ezer-logo/200/200" 
-              alt="לוגו יישוב עזר" 
+              src={logoImage?.imageUrl || "https://picsum.photos/seed/ezer-logo/200/200"} 
+              alt={logoImage?.description || "לוגו יישוב עזר"} 
               fill 
               className="object-cover"
-              data-ai-hint="nature logo"
+              data-ai-hint={logoImage?.imageHint || "nature logo"}
             />
           </div>
           <div className="flex flex-col text-center md:text-right gap-2">
@@ -114,7 +117,6 @@ export default function DashboardPage() {
             </p>
           </div>
         </div>
-        {/* Background Decorative Element */}
         <div className="absolute -left-20 -top-20 h-64 w-64 rounded-full bg-primary/5 blur-3xl" />
         <div className="absolute -right-20 -bottom-20 h-64 w-64 rounded-full bg-accent/5 blur-3xl" />
       </div>
