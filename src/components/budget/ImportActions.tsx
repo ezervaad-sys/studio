@@ -27,25 +27,34 @@ export function ImportActions({ onImport }: ImportActionsProps) {
   const bankFileInputRef = useRef<HTMLInputElement>(null);
   const variableFileInputRef = useRef<HTMLInputElement>(null);
 
-  // פונקציית עזר למציאת ערך לפי תבנית גמישה של שם עמודה
+  // פונקציית עזר למציאת ערך לפי תבנית גמישה מאוד של שם עמודה
   const findValue = (row: any, patterns: string[]): any => {
     const keys = Object.keys(row);
+    // ניקוי רווחים ותווים נסתרים משמות העמודות בקובץ
+    const cleanKeys = keys.map(k => ({ original: k, clean: String(k).trim().toLowerCase() }));
+    
     for (const pattern of patterns) {
-      const foundKey = keys.find(k => 
-        String(k).toLowerCase().includes(pattern.toLowerCase()) || 
-        pattern.toLowerCase().includes(String(k).toLowerCase())
-      );
-      if (foundKey) return row[foundKey];
+      const lowerPattern = pattern.toLowerCase();
+      const found = cleanKeys.find(k => k.clean.includes(lowerPattern) || lowerPattern.includes(k.clean));
+      if (found) return row[found.original];
     }
     return null;
   };
 
-  // ניקוי סכום מתווים שאינם מספרים (פסיקים, סימן שקל וכו')
+  // ניקוי סכום מתווים שאינם מספרים (פסיקים, סימן שקל, סוגריים וכו')
   const parseAmount = (val: any): number => {
-    if (val === undefined || val === null) return 0;
-    const cleanStr = String(val).replace(/,/g, '').replace(/₪/g, '').replace(/[^\d.-]/g, '').trim();
+    if (val === undefined || val === null || val === "") return 0;
+    // אם זה כבר מספר
+    if (typeof val === 'number') return val;
+    
+    let str = String(val);
+    // טיפול בפורמט של סוגריים כמספר שלילי (1,000-)
+    const isNegative = str.includes('(') || str.includes('-');
+    const cleanStr = str.replace(/[^\d.]/g, '');
     const num = parseFloat(cleanStr);
-    return isNaN(num) ? 0 : num;
+    
+    if (isNaN(num)) return 0;
+    return isNegative ? -num : num;
   };
 
   const processFile = async (file: File): Promise<any[]> => {
@@ -57,9 +66,9 @@ export function ImportActions({ onImport }: ImportActionsProps) {
           const workbook = XLSX.read(data, { type: "array" });
           const sheetName = workbook.SheetNames[0];
           const sheet = workbook.Sheets[sheetName];
-          // הקפדה על קריאת תאריכים כראוי
-          const json = XLSX.utils.sheet_to_json(sheet, { raw: false, dateNF: 'yyyy-mm-dd' });
-          console.log("Parsed Sheet Data Sample:", json.slice(0, 3));
+          // raw: false עוזר לקבל ערכים מפורמטים (כמו תאריכים כפי שהם נראים)
+          const json = XLSX.utils.sheet_to_json(sheet, { defval: "" });
+          console.log("File Keys Found:", json.length > 0 ? Object.keys(json[0]) : "No keys");
           resolve(json);
         } catch (err) {
           reject(err);
@@ -79,9 +88,9 @@ export function ImportActions({ onImport }: ImportActionsProps) {
       const data = await processFile(file);
       
       const mapped: Transaction[] = data.map((row: any, index) => {
-        const amountVal = findValue(row, ["סכום", "Amount", "סה\"כ", "Value", "חובה", "Debit"]);
-        const dateVal = findValue(row, ["תאריך", "Date", "יום"]);
-        const descVal = findValue(row, ["תיאור", "Description", "פרטים", "Details", "ספק", "מוטב", "פעולה"]);
+        const amountVal = findValue(row, ["סכום", "Amount", "סה\"כ", "Value", "חובה", "Debit", "תשלום"]);
+        const dateVal = findValue(row, ["תאריך", "Date", "יום", "זמן"]);
+        const descVal = findValue(row, ["תיאור", "Description", "פרטים", "Details", "ספק", "מוטב", "פעולה", "עבור"]);
         
         const amount = Math.abs(parseAmount(amountVal));
         if (amount === 0) return null;
@@ -91,7 +100,7 @@ export function ImportActions({ onImport }: ImportActionsProps) {
           date: dateVal ? new Date(dateVal).toISOString() : new Date().toISOString(),
           amount: amount,
           description: String(descVal || "הוצאה ללא תיאור"),
-          payee: findValue(row, ["מוטב", "Payee", "שם"]) || "",
+          payee: findValue(row, ["מוטב", "Payee", "שם", "לפקודת"]) || "",
           category: 'Variable Expense',
           type: 'expense',
           isProjected: false,
@@ -99,11 +108,12 @@ export function ImportActions({ onImport }: ImportActionsProps) {
         };
       }).filter((t): t is Transaction => t !== null);
 
-      onImport(mapped, 'variable');
-      toast({ 
-        title: "הייבוא הושלם", 
-        description: `יובאו ${mapped.length} שורות מהקובץ ${file.name}` 
-      });
+      if (mapped.length === 0) {
+        toast({ variant: "destructive", title: "לא נמצאו נתונים", description: "ודא שמות העמודות בקובץ תואמים (תאריך, סכום, תיאור)." });
+      } else {
+        onImport(mapped, 'variable');
+        toast({ title: "הייבוא הושלם", description: `יובאו ${mapped.length} שורות מהקובץ ${file.name}` });
+      }
     } catch (error) {
       console.error("Variable import error:", error);
       toast({ variant: "destructive", title: "שגיאה בייבוא", description: "לא ניתן היה לקרוא את הקובץ." });
@@ -122,34 +132,30 @@ export function ImportActions({ onImport }: ImportActionsProps) {
       const data = await processFile(file);
       const processed: Transaction[] = [];
 
-      toast({ title: "מעבד נתונים", description: "מסווג תנועות בעזרת AI..." });
+      toast({ title: "מעבד נתונים", description: "מנתח תנועות בנק..." });
 
       for (let i = 0; i < data.length; i++) {
         const row = data[i];
         
-        // זיהוי עמודות
-        const description = findValue(row, ["תיאור", "Description", "פרטים", "Details", "פעולה", "שם פעולה"]);
-        const dateVal = findValue(row, ["תאריך", "Date", "יום"]);
+        const description = findValue(row, ["תיאור", "Description", "פרטים", "Details", "פעולה", "שם פעולה", "אסמכתא"]);
+        const dateVal = findValue(row, ["תאריך", "Date", "יום", "תאריך ערך", "תאריך פעולה"]);
         
-        // חישוב סכום - בודקים אם יש עמודות נפרדות לזכות וחובה
-        const creditVal = parseAmount(findValue(row, ["זכות", "Credit", "הכנסה"]));
-        const debitVal = parseAmount(findValue(row, ["חובה", "Debit", "הוצאה"]));
-        const amountVal = parseAmount(findValue(row, ["סכום", "Amount", "Value", "סהכ"]));
+        const creditVal = parseAmount(findValue(row, ["זכות", "Credit", "הכנסה", "Credit Amount"]));
+        const debitVal = parseAmount(findValue(row, ["חובה", "Debit", "הוצאה", "Debit Amount"]));
+        const amountVal = parseAmount(findValue(row, ["סכום", "Amount", "Value", "סהכ", "סכום פעולה"]));
 
         let finalAmount = 0;
         let type: Transaction['type'] = 'expense';
 
-        if (creditVal !== 0 || debitVal !== 0) {
-          // אם יש הפרדה ברורה בין עמודות חובה וזכות
-          if (creditVal !== 0) {
-            finalAmount = creditVal;
+        if (Math.abs(creditVal) > 0 || Math.abs(debitVal) > 0) {
+          if (Math.abs(creditVal) > 0) {
+            finalAmount = Math.abs(creditVal);
             type = 'income';
           } else {
-            finalAmount = debitVal;
+            finalAmount = Math.abs(debitVal);
             type = 'expense';
           }
         } else {
-          // אם יש עמודת סכום אחת, הסוג נקבע לפי הסימן (מינוס/פלוס)
           finalAmount = amountVal;
           type = amountVal < 0 ? 'expense' : 'income';
         }
@@ -159,13 +165,12 @@ export function ImportActions({ onImport }: ImportActionsProps) {
 
         let category = 'Uncategorized';
         try {
-          // קריאה ל-AI רק אם יש תיאור משמעותי
           if (String(description).length > 2) {
             const aiResponse = await categorizeBankTransaction({ transactionDescription: String(description) });
             category = aiResponse.category;
           }
         } catch (e) {
-          console.error("AI Categorization failed for row:", description, e);
+          console.error("AI Categorization failed:", e);
         }
 
         processed.push({
@@ -180,11 +185,15 @@ export function ImportActions({ onImport }: ImportActionsProps) {
         });
       }
 
-      onImport(processed, 'bank');
-      toast({ title: "סנכרון בנק הושלם", description: `עובדו ${processed.length} תנועות מהקובץ ${file.name}` });
+      if (processed.length === 0) {
+        toast({ variant: "destructive", title: "לא נמצאו תנועות", description: "לא הצלחנו לזהות עמודות סכום או תיאור בקובץ הבנק." });
+      } else {
+        onImport(processed, 'bank');
+        toast({ title: "סנכרון בנק הושלם", description: `עובדו ${processed.length} תנועות מהבנק.` });
+      }
     } catch (error) {
       console.error("Bank import error:", error);
-      toast({ variant: "destructive", title: "שגיאה בייבוא", description: "לא ניתן היה לעבד את תנועות הבנק." });
+      toast({ variant: "destructive", title: "שגיאה בייבוא", description: "תקלה בעיבוד קובץ הבנק." });
     } finally {
       setIsImporting(false);
       if (bankFileInputRef.current) bankFileInputRef.current.value = "";
