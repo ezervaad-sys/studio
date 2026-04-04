@@ -27,7 +27,7 @@ export default function UsefulInfoPage() {
       }
     },
     {
-      title: "פתיחת פנייה מקוונת במועצה",
+      title: "פתיחת קריאה במוקד המועצה",
       description: "מערכת הפניות הדיגיטלית של המועצה האזורית באר טוביה.",
       icon: ClipboardList,
       action: {
