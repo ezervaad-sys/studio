@@ -23,26 +23,27 @@ import {
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
-import { useCollection, useFirestore, useMemoFirebase } from "@/firebase";
+import { useCollection, useFirestore, useMemoFirebase, useUser } from "@/firebase";
 import { collection, query, orderBy, limit } from "firebase/firestore";
 
 export default function DashboardPage() {
   const db = useFirestore();
+  const { user } = useUser();
 
   // Budget data
   const transactions = useMemo(() => {
     return generateProjectedIncomes(new Date().getFullYear());
   }, []);
 
-  // Firestore Announcements Subscription
+  // Firestore Announcements Subscription - Only starts after user is authenticated
   const announcementsQuery = useMemoFirebase(() => {
-    if (!db) return null;
+    if (!db || !user) return null;
     return query(
       collection(db, "bulletin_board_posts"), 
       orderBy("postDate", "desc"),
       limit(5)
     );
-  }, [db]);
+  }, [db, user]);
 
   const { data: announcements, isLoading } = useCollection<Announcement>(announcementsQuery);
 

@@ -58,11 +58,11 @@ export default function BulletinBoardPage() {
   const [activeCategory, setActiveCategory] = useState("All");
   const [isDialogOpen, setIsDialogOpen] = useState(false);
 
-  // Firestore Subscription
+  // Firestore Subscription - Waits for 'user' to be non-null to avoid permission race condition
   const announcementsQuery = useMemoFirebase(() => {
-    if (!db) return null;
+    if (!db || !user) return null;
     return query(collection(db, "bulletin_board_posts"), orderBy("postDate", "desc"));
-  }, [db]);
+  }, [db, user]);
 
   const { data: announcements, isLoading } = useCollection<Announcement>(announcementsQuery);
 
