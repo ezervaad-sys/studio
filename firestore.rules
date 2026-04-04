@@ -1,0 +1,149 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /**
+     * Ezer Link Security Rules
+     *
+     * CORE PHILOSOPHY:
+     * This ruleset implements a role-based access control (RBAC) model layered with 
+     * resource-specific ownership. It prioritizes Authorization Independence by using 
+     * dedicated role collections (/roles_admin, /roles_community_leader) to avoid 
+     * expensive get() calls during authorization checks.
+     *
+     * DATA STRUCTURE:
+     * - User profiles are stored at /users/{userId}.
+     * - Role assignments are denormalized into top-level collections for fast existence checks.
+     * - Financial data (categories, projections, transactions) are restricted to management roles.
+     * - Community interactions (bulletin posts, inquiries) use a mix of status-based and 
+     *   ownership-based access.
+     *
+     * KEY DECISIONS:
+     * - Financial Integrity: Only Admins can define transaction categories. Both Admins 
+     *   and Community Leaders manage actual transactions and projections.
+     * - Bulletin Board: Public viewing (for authenticated users) is determined by a 'Published' 
+     *   status, while drafting is reserved for leaders.
+     * - Inquiries: Residents are restricted to their own submissions, while leaders oversee all.
+     * - Denormalization: Authorization fields like 'authorId' and 'submitterId' are required 
+     *   on documents to allow local authorization without cross-document lookups.
+     */
+
+    // --- Helper Functions ---
+
+    /** @description Checks if the request is from an authenticated user. */
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    /** @description Checks if the user has the Admin role via denormalized collection. */
+    function isAdmin() {
+      return isSignedIn() && exists(/databases/$(database)/documents/roles_admin/$(request.auth.uid));
+    }
+
+    /** @description Checks if the user has the Community Leader role via denormalized collection. */
+    function isCommunityLeader() {
+      return isSignedIn() && exists(/databases/$(database)/documents/roles_community_leader/$(request.auth.uid));
+    }
+
+    /** @description Checks if the user's UID matches the provided ID. */
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    /** @description Checks ownership and ensures the document exists for updates/deletes. */
+    function isExistingOwner(userId) {
+      return resource != null && isOwner(userId);
+    }
+
+    /** @description Combined check for management roles (Admin or Community Leader). */
+    function isManager() {
+      return isAdmin() || isCommunityLeader();
+    }
+
+    // --- Collection Rules ---
+
+    /**
+     * @description Rules for the User profile collection. Users manage their own profiles; Admins oversee all.
+     * @path /users/{userId}
+     * @allow (get, list, update) If the user is the owner or an admin. (create) If the user is the owner.
+     * @deny (create) If the UID in the path doesn't match the authenticated user.
+     * @principle Restricts access to a user's own data tree and enforces path consistency.
+     */
+    match /users/{userId} {
+      allow get, list: if isOwner(userId) || isAdmin();
+      allow create: if isOwner(userId) && request.resource.data.id == userId;
+      allow update: if (isOwner(userId) || isAdmin()) && resource != null && request.resource.data.id == resource.data.id;
+      allow delete: if isAdmin() && resource != null;
+    }
+
+    /**
+     * @description Fast role-lookup collections. Restricted to Admin management.
+     * @path /roles_admin/{userId}, /roles_community_leader/{userId}
+     * @allow (get, list, write) If the requester is an Admin.
+     * @deny (write) If the requester is not an Admin.
+     * @principle Authorization Independence: uses existence checks for role verification.
+     */
+    match /roles_admin/{userId} {
+      allow get, list, create, update, delete: if isAdmin();
+    }
+    match /roles_community_leader/{userId} {
+      allow get, list, create, update, delete: if isAdmin();
+    }
+
+    /**
+     * @description Transaction categories for financial classification.
+     * @path /transaction_categories/{catId}
+     * @allow (get, list) If the user is a Manager. (create, update, delete) If the user is an Admin.
+     * @deny (write) If the user is only a Community Leader.
+     * @principle Ensures financial master data is only controlled by the highest privilege level.
+     */
+    match /transaction_categories/{catId} {
+      allow get, list: if isManager();
+      allow create, update, delete: if isAdmin();
+    }
+
+    /**
+     * @description Projected income definitions and actual financial transactions.
+     * @path /projected_incomes/{id}, /financial_transactions/{id}
+     * @allow (get, list, create, update, delete) If the user is a Manager.
+     * @deny (read, write) If the user is a standard Resident.
+     * @principle Segregates sensitive financial data from non-administrative users.
+     */
+    match /projected_incomes/{id} {
+      allow get, list, create, update, delete: if isManager();
+    }
+    match /financial_transactions/{id} {
+      allow get, list, create, update, delete: if isManager();
+    }
+
+    /**
+     * @description Public and private news posts for the community.
+     * @path /bulletin_board_posts/{postId}
+     * @allow (get) If post is published OR user is a Manager. (list) If user is signed in. (write) If user is a Manager.
+     * @deny (write) If a standard resident attempts to create or edit news.
+     * @principle Uses status-based read access and role-based write access.
+     */
+    match /bulletin_board_posts/{postId} {
+      allow get: if isManager() || (isSignedIn() && resource.data.status == 'Published');
+      allow list: if isSignedIn();
+      allow create: if isManager() && request.resource.data.authorId == request.auth.uid;
+      allow update: if isManager() && resource != null;
+      allow delete: if isManager() && resource != null;
+    }
+
+    /**
+     * @description Resident inquiries and feedback.
+     * @path /community_inquiries/{inquiryId}
+     * @allow (get) If user is the submitter, assigned leader, or a Manager. (create) If setting self as submitter.
+     * @deny (update) If user is not the owner or a manager.
+     * @principle Enforces ownership for residents while allowing administrative oversight.
+     */
+    match /community_inquiries/{inquiryId} {
+      allow get: if isManager() || isOwner(resource.data.submitterId) || isOwner(resource.data.assignedToUserId);
+      allow list: if isSignedIn();
+      allow create: if isSignedIn() && request.resource.data.submitterId == request.auth.uid;
+      allow update: if isManager() || isExistingOwner(resource.data.submitterId) || isExistingOwner(resource.data.assignedToUserId);
+      allow delete: if isManager() || isExistingOwner(resource.data.submitterId);
+    }
+  }
+}

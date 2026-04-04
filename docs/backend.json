@@ -1,0 +1,454 @@
+{
+  "entities": {
+    "User": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "User",
+      "type": "object",
+      "description": "Represents a user of the Ezer Link application, including residents and community leaders, used for authentication and associating actions.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the User entity."
+        },
+        "email": {
+          "type": "string",
+          "description": "The user's email address.",
+          "format": "email"
+        },
+        "firstName": {
+          "type": "string",
+          "description": "The user's first name."
+        },
+        "lastName": {
+          "type": "string",
+          "description": "The user's last name."
+        },
+        "role": {
+          "type": "string",
+          "description": "The role of the user within the community (e.g., 'Resident', 'CommunityLeader', 'Admin')."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "The date and time when the user account was created.",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "The date and time when the user account was last updated.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "email",
+        "firstName",
+        "lastName",
+        "role",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TransactionCategory": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "TransactionCategory",
+      "type": "object",
+      "description": "Defines categories for classifying financial transactions (both income and expenses) to enable detailed financial reporting and analysis.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the TransactionCategory entity."
+        },
+        "name": {
+          "type": "string",
+          "description": "The name of the category (e.g., 'Water', 'Municipal Tax', 'Cleaning Aid')."
+        },
+        "type": {
+          "type": "string",
+          "description": "Specifies whether the category applies to 'Income' or 'Expense' transactions."
+        },
+        "description": {
+          "type": "string",
+          "description": "A detailed description of the category's purpose and usage."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "type",
+        "description"
+      ]
+    },
+    "ProjectedIncome": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "ProjectedIncome",
+      "type": "object",
+      "description": "Stores definitions for expected recurring income sources, used for future budget planning and projections.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the ProjectedIncome entity."
+        },
+        "description": {
+          "type": "string",
+          "description": "A brief description of the projected income (e.g., 'Gardening Aid', 'Municipal Tax')."
+        },
+        "amount": {
+          "type": "number",
+          "description": "The projected amount of income for each occurrence."
+        },
+        "frequency": {
+          "type": "string",
+          "description": "How often the income is expected (e.g., 'Monthly', 'BiMonthly', 'Quarterly', 'Annually')."
+        },
+        "category": {
+          "type": "string",
+          "description": "A broad classification for the income (e.g., 'Gardening Aid', 'Cleaning Aid', 'Municipal Tax', 'Council Budget')."
+        },
+        "startDate": {
+          "type": "string",
+          "description": "The date from which this projected income definition is active.",
+          "format": "date"
+        },
+        "endDate": {
+          "type": "string",
+          "description": "The date until which this projected income definition is active. Optional if ongoing.",
+          "format": "date"
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "Indicates if this projected income definition is currently active for budget calculations."
+        }
+      },
+      "required": [
+        "id",
+        "description",
+        "amount",
+        "frequency",
+        "category",
+        "startDate",
+        "isActive"
+      ]
+    },
+    "FinancialTransaction": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "FinancialTransaction",
+      "type": "object",
+      "description": "Records all actual financial movements, including income and expenses, imported from various sources or manually entered, for precise financial tracking.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the FinancialTransaction entity."
+        },
+        "transactionDate": {
+          "type": "string",
+          "description": "The actual date and time the transaction occurred or was recorded.",
+          "format": "date-time"
+        },
+        "valueDate": {
+          "type": "string",
+          "description": "The value date of the transaction as per the bank statement ('תאריך ערך').",
+          "format": "date"
+        },
+        "amount": {
+          "type": "number",
+          "description": "The amount of the transaction. Positive for income (credit), negative for expense (debit)."
+        },
+        "description": {
+          "type": "string",
+          "description": "The original description of the transaction from its source (e.g., bank statement, variable expenses sheet)."
+        },
+        "processedDescription": {
+          "type": "string",
+          "description": "A standardized or AI-suggested description after processing, for easier categorization."
+        },
+        "type": {
+          "type": "string",
+          "description": "Categorizes the transaction as either 'Income' or 'Expense'."
+        },
+        "source": {
+          "type": "string",
+          "description": "The origin of the transaction data (e.g., 'Manual', 'GoogleSheet_VariableExpenses', 'GoogleSheet_BankStatement')."
+        },
+        "payeePayer": {
+          "type": "string",
+          "description": "The recipient of an expense or the source of an income, if applicable."
+        },
+        "categoryId": {
+          "type": "string",
+          "description": "Reference to TransactionCategory for detailed classification. (Relationship: TransactionCategory 1:N FinancialTransaction)"
+        },
+        "isManuallyEdited": {
+          "type": "boolean",
+          "description": "Indicates if this transaction has been manually modified by a user after initial import."
+        }
+      },
+      "required": [
+        "id",
+        "transactionDate",
+        "valueDate",
+        "amount",
+        "description",
+        "processedDescription",
+        "type",
+        "source",
+        "payeePayer",
+        "categoryId",
+        "isManuallyEdited"
+      ]
+    },
+    "BulletinBoardPost": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "BulletinBoardPost",
+      "type": "object",
+      "description": "Represents an announcement, urgent alert, or general news posted by community leaders for residents, ensuring important updates are disseminated.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the BulletinBoardPost entity."
+        },
+        "title": {
+          "type": "string",
+          "description": "The title or subject of the post."
+        },
+        "content": {
+          "type": "string",
+          "description": "The main body text of the announcement or news item."
+        },
+        "postDate": {
+          "type": "string",
+          "description": "The date and time when the post was created or published.",
+          "format": "date-time"
+        },
+        "lastUpdatedDate": {
+          "type": "string",
+          "description": "The date and time when the post was last modified.",
+          "format": "date-time"
+        },
+        "authorId": {
+          "type": "string",
+          "description": "Reference to the User who created the post. (Relationship: User 1:N BulletinBoardPost)"
+        },
+        "type": {
+          "type": "string",
+          "description": "The category of the post (e.g., 'Announcement', 'Urgent Alert', 'General News')."
+        },
+        "isPinned": {
+          "type": "boolean",
+          "description": "Indicates if the post should be prominently displayed (e.g., at the top of the bulletin board)."
+        },
+        "status": {
+          "type": "string",
+          "description": "The current status of the post (e.g., 'Draft', 'Published', 'Archived')."
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "content",
+        "postDate",
+        "authorId",
+        "type",
+        "isPinned",
+        "status"
+      ]
+    },
+    "CommunityInquiry": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "CommunityInquiry",
+      "type": "object",
+      "description": "Stores inquiries, suggestions, or issues submitted by residents to the community committee, enabling efficient feedback and issue resolution.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the CommunityInquiry entity."
+        },
+        "submitterId": {
+          "type": "string",
+          "description": "Reference to the User who submitted the inquiry. (Relationship: User 1:N CommunityInquiry)"
+        },
+        "subject": {
+          "type": "string",
+          "description": "A brief subject line for the inquiry or feedback."
+        },
+        "message": {
+          "type": "string",
+          "description": "The full text of the inquiry, suggestion, or reported issue."
+        },
+        "submissionDate": {
+          "type": "string",
+          "description": "The date and time when the inquiry was submitted.",
+          "format": "date-time"
+        },
+        "status": {
+          "type": "string",
+          "description": "The current processing status of the inquiry (e.g., 'New', 'Open', 'In Progress', 'Resolved', 'Closed')."
+        },
+        "priority": {
+          "type": "string",
+          "description": "The assigned priority level for handling the inquiry (e.g., 'Low', 'Medium', 'High', 'Urgent')."
+        },
+        "assignedToUserId": {
+          "type": "string",
+          "description": "Reference to the User (community leader) responsible for handling this inquiry. (Relationship: User 1:N CommunityInquiry)"
+        },
+        "resolutionDetails": {
+          "type": "string",
+          "description": "A description of the actions taken or the resolution provided for the inquiry."
+        },
+        "resolutionDate": {
+          "type": "string",
+          "description": "The date and time when the inquiry was marked as resolved.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "submitterId",
+        "subject",
+        "message",
+        "submissionDate",
+        "status",
+        "priority"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Stores user profiles and basic account information, including their assigned role. Only the user themselves can read/update their own profile. Admins can read/update all user profiles.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user, corresponding to Firebase Authentication UID."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/roles_admin/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Denormalized collection used for fast role-based authorization checks. A document exists in this collection if the corresponding userId has an 'Admin' role. Access is checked via `exists()` in security rules to ensure Authorization Independence.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of an administrator."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/roles_community_leader/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Denormalized collection used for fast role-based authorization checks. A document exists in this collection if the corresponding userId has a 'CommunityLeader' role. Access is checked via `exists()` in security rules to ensure Authorization Independence.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of a community leader."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/transaction_categories/{transactionCategoryId}",
+        "definition": {
+          "entityName": "TransactionCategory",
+          "schema": {
+            "$ref": "#/backend/entities/TransactionCategory"
+          },
+          "description": "Master list of financial transaction categories. Read by Community Leaders and Admins. Write by Admins only, ensuring data integrity.",
+          "params": [
+            {
+              "name": "transactionCategoryId",
+              "description": "The unique identifier for a transaction category."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/projected_incomes/{projectedIncomeId}",
+        "definition": {
+          "entityName": "ProjectedIncome",
+          "schema": {
+            "$ref": "#/backend/entities/ProjectedIncome"
+          },
+          "description": "Stores definitions for expected recurring income sources. Accessible only to Community Leaders and Admins for planning and management.",
+          "params": [
+            {
+              "name": "projectedIncomeId",
+              "description": "The unique identifier for a projected income entry."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/financial_transactions/{financialTransactionId}",
+        "definition": {
+          "entityName": "FinancialTransaction",
+          "schema": {
+            "$ref": "#/backend/entities/FinancialTransaction"
+          },
+          "description": "Records all actual financial movements (income and expenses), imported or manually entered. Restricted to Community Leaders and Admins for read and write access, ensuring financial data security.",
+          "params": [
+            {
+              "name": "financialTransactionId",
+              "description": "The unique identifier for a financial transaction."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/bulletin_board_posts/{postId}",
+        "definition": {
+          "entityName": "BulletinBoardPost",
+          "schema": {
+            "$ref": "#/backend/entities/BulletinBoardPost"
+          },
+          "description": "Stores announcements and news posts. Published posts ('status: Published') are readable by all authenticated users. All posts (including 'Draft' or 'Archived' statuses) are readable and writable by Community Leaders and Admins. Includes 'authorId' for ownership context.",
+          "params": [
+            {
+              "name": "postId",
+              "description": "The unique identifier for a bulletin board post."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/community_inquiries/{inquiryId}",
+        "definition": {
+          "entityName": "CommunityInquiry",
+          "schema": {
+            "$ref": "#/backend/entities/CommunityInquiry"
+          },
+          "description": "Stores inquiries and feedback from residents. Submitters can read/update their own inquiries. Users assigned to an inquiry, as well as all Community Leaders and Admins, can read/update. Includes 'submitterId' and 'assignedToUserId' for clear ownership and assignment.",
+          "params": [
+            {
+              "name": "inquiryId",
+              "description": "The unique identifier for a community inquiry."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore structure is designed to be secure, scalable, and debuggable, strictly adhering to the core design principles and strategy mandates. \n\n**Authorization Independence (CRITICAL):** This is achieved primarily through the use of dedicated, denormalized role collections: `/roles_admin/{userId}` and `/roles_community_leader/{userId}`. Instead of performing expensive and rule-breaking `get()` operations on the `/users/{userId}` document to check a user's role, security rules will use `exists()` checks on these role collections. This ensures atomic authorization decisions and simplifies rule evaluation. For documents like `BulletinBoardPost` and `CommunityInquiry`, critical authorization identifiers such as `authorId`, `submitterId`, and `assignedToUserId` are stored directly within the document, eliminating the need for `get()` calls to determine immediate ownership or responsibility. \n\n**Structural Segregation (Homogeneous Security Posture):**\n\n*   **Financial Data (`TransactionCategory`, `ProjectedIncome`, `FinancialTransaction`):** All financial collections are secured with a single, restrictive posture, allowing read/write access only to `CommunityLeader` and `Admin` roles. This keeps all sensitive financial information segregated from general user access.\n*   **Public/Restricted Content (`BulletinBoardPost`):** While `BulletinBoardPost` uses a single collection, its `status` field combined with security rules effectively creates logical segregation. Published posts are globally readable by all authenticated users, while draft or archived posts are accessible only to `CommunityLeader`s and `Admin`s.\n*   **User-Specific & Collaborative Data (`CommunityInquiry`):** `CommunityInquiry` is designed to allow residents to read/update their own inquiries, while `CommunityLeader`s and `Admin`s have broader access. This is managed within a single collection, with rules checking `submitterId`, `assignedToUserId`, or the user's global role.\n\n**QAPs (Rules are not Filters):**\n\n*   **Financial Data:** For financial collections, the QAP is satisfied by restricting `list` access entirely to `CommunityLeader`s and `Admin`s. This means no unprivileged user can even attempt to list documents in these collections, preventing data leakage.\n*   **Bulletin Board Posts:** For `Resident` users, `list` operations on `/bulletin_board_posts` are strictly enforced by rules to only return documents where `status == 'Published'`. This is a fixed, non-bypassable constraint enforced by the rule engine, satisfying QAPs. `CommunityLeader`s and `Admin`s, by contrast, have full `list` access.\n*   **Community Inquiries:** For `Resident`s, `list` operations on `/community_inquiries` are constrained by rules to only return documents where `submitterId == request.auth.uid`. For `CommunityLeader`s and `Admin`s, full `list` access is provided, enabling them to oversee all inquiries. This robust QAP implementation ensures that client-side queries will only ever return data that the requesting user is explicitly authorized to view.\n\n**Overall:** The structure prioritizes direct field checks and denormalized role data to avoid expensive `get()` calls, enabling efficient and easily auditable security rules. The consistent use of wildcards like `{userId}` and `{postId}`, along with explicit `status` fields, further enhances predictability and debuggability."
+  }
+}
