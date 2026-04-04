@@ -94,11 +94,11 @@ export default function DashboardPage() {
 
   return (
     <div className="flex flex-col gap-8" dir="rtl">
-      {/* Hero Section with Prominent Logo */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-l from-primary/10 via-background to-accent/5 border p-8 shadow-sm">
+      {/* Hero Section - Matched to Logo Background */}
+      <div className="relative overflow-hidden rounded-2xl bg-white border p-8 shadow-sm">
         <div className="relative z-10 flex flex-col md:flex-row items-center gap-8">
-          {/* Logo Container - Adjusted for full display */}
-          <div className="relative h-40 w-56 shrink-0 overflow-hidden rounded-xl border-2 border-white/50 shadow-lg bg-white/80 backdrop-blur-sm p-2">
+          {/* Logo Container - Seamless integration with the white background */}
+          <div className="relative h-40 w-64 shrink-0 overflow-hidden">
             <Image 
               src={logoImage?.imageUrl || "https://picsum.photos/seed/ezer-logo/400/300"} 
               alt={logoImage?.description || "לוגו יישוב עזר"} 
@@ -119,6 +119,7 @@ export default function DashboardPage() {
             </p>
           </div>
         </div>
+        {/* Subtle decorative circles with low opacity */}
         <div className="absolute -left-20 -top-20 h-64 w-64 rounded-full bg-primary/5 blur-3xl" />
         <div className="absolute -right-20 -bottom-20 h-64 w-64 rounded-full bg-accent/5 blur-3xl" />
       </div>
