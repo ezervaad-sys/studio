@@ -125,7 +125,7 @@ export function ImportActions({ onImport }: ImportActionsProps) {
     setIsImporting(true);
     try {
       const rawRows = await processFileRaw(file);
-      const ignoreKeywords = ["יתרת פתיחה", "יתרה קודמת", "סיכום", "יתרה ליום", "עברה מיתרה", "משיכת שיק"];
+      const ignoreKeywords = ["יתרת פתיחה", "יתרה קודמת", "סיכום", "יתרה ליום", "עברה מיתרה", "משיכת שיק", "יתרה"];
       
       let headerRowIndex = -1;
       const targetKeywords = ["תאריך", "תיאור", "חובה", "זכות"];
@@ -152,6 +152,7 @@ export function ImportActions({ onImport }: ImportActionsProps) {
       const typeIdx = headers.findIndex(h => h === "סוג פעולה");
       const debitIdx = headers.findIndex(h => h === "חובה");
       const creditIdx = headers.findIndex(h => h === "זכות");
+      const balanceIdx = headers.findIndex(h => h === "יתרה");
 
       const processed: Transaction[] = [];
       const dataRows = rawRows.slice(headerRowIndex + 1);
@@ -168,8 +169,9 @@ export function ImportActions({ onImport }: ImportActionsProps) {
         if (ignoreKeywords.some(keyword => fullDesc.includes(keyword))) continue;
 
         // 2. קריאת סכומים אך ורק מעמודות חובה וזכות - התעלמות מוחלטת מכל עמודה אחרת (כולל יתרה)
-        const creditVal = creditIdx !== -1 ? Math.abs(parseAmount(row[creditIdx])) : 0;
-        const debitVal = debitIdx !== -1 ? Math.abs(parseAmount(row[debitIdx])) : 0;
+        // אנחנו מוודאים שהאינדקסים שאנחנו קוראים מהם אינם האינדקס של עמודת היתרה
+        const creditVal = (creditIdx !== -1 && creditIdx !== balanceIdx) ? Math.abs(parseAmount(row[creditIdx])) : 0;
+        const debitVal = (debitIdx !== -1 && debitIdx !== balanceIdx) ? Math.abs(parseAmount(row[debitIdx])) : 0;
 
         // 3. הגנה קריטית: אם אין ערך בחובה או בזכות - דלג מיד.
         // זה מבטיח ששורות כמו "יתרת פתיחה" שיש בהן רק יתרה (ולא תנועה) יסוננו.
