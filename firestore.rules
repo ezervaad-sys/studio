@@ -4,13 +4,7 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * Ezer Link Security Rules
-     *
-     * CORE PHILOSOPHY:
-     * This ruleset implements a role-based access control (RBAC) model layered with 
-     * resource-specific ownership. It prioritizes Authorization Independence by using 
-     * dedicated role collections (/roles_admin, /roles_community_leader) to avoid 
-     * expensive get() calls during authorization checks.
+     * Ezer Link Security Rules - Simplified for Prototyping
      */
 
     // --- Helper Functions ---
@@ -27,10 +21,6 @@ service cloud.firestore {
       return isSignedIn() && exists(/databases/$(database)/documents/roles_community_leader/$(request.auth.uid));
     }
 
-    function isOwner(userId) {
-      return isSignedIn() && request.auth.uid == userId;
-    }
-
     function isManager() {
       return isAdmin() || isCommunityLeader();
     }
@@ -38,51 +28,45 @@ service cloud.firestore {
     // --- Collection Rules ---
 
     match /users/{userId} {
-      allow get, list: if isOwner(userId) || isAdmin();
-      allow create: if isOwner(userId) && request.resource.data.id == userId;
-      allow update: if (isOwner(userId) || isAdmin()) && resource != null && request.resource.data.id == resource.data.id;
-      allow delete: if isAdmin() && resource != null;
+      allow get, list: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow create: if isSignedIn() && request.auth.uid == userId;
+      allow update: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow delete: if isAdmin();
     }
 
     match /roles_admin/{userId} {
-      allow get, list, create, update, delete: if isAdmin();
+      allow read, write: if isAdmin();
     }
     match /roles_community_leader/{userId} {
-      allow get, list, create, update, delete: if isAdmin();
+      allow read, write: if isAdmin();
     }
 
     match /transaction_categories/{catId} {
-      allow get, list: if isManager();
-      allow create, update, delete: if isAdmin();
+      allow read: if isManager();
+      allow write: if isAdmin();
     }
 
     match /projected_incomes/{id} {
-      allow get, list, create, update, delete: if isManager();
+      allow read, write: if isManager();
     }
     match /financial_transactions/{id} {
-      allow get, list, create, update, delete: if isManager();
+      allow read, write: if isManager();
     }
 
     /**
-     * @description Bulletin Board Rules. 
-     * Residents (any signed-in user) can list/get published posts.
-     * For prototyping: Allow any signed-in user to create/manage their own posts.
+     * Bulletin Board Rules
+     * Simplified: Allow all signed-in users to read and write.
      */
     match /bulletin_board_posts/{postId} {
-      allow get: if isManager() || (isSignedIn() && resource.data.status == 'Published');
-      allow list: if isSignedIn();
-      // Allow creation if signed in and setting author correctly
-      allow create: if isSignedIn() && request.resource.data.authorId == request.auth.uid;
-      // Allow update/delete if signed in and either a manager or the author
-      allow update, delete: if isSignedIn() && (isManager() || resource.data.authorId == request.auth.uid);
+      allow read, write: if isSignedIn();
     }
 
     match /community_inquiries/{inquiryId} {
-      allow get: if isManager() || isOwner(resource.data.submitterId) || isOwner(resource.data.assignedToUserId);
+      allow get: if isManager() || (isSignedIn() && (request.auth.uid == resource.data.submitterId || request.auth.uid == resource.data.assignedToUserId));
       allow list: if isSignedIn();
-      allow create: if isSignedIn() && request.resource.data.submitterId == request.auth.uid;
-      allow update: if isManager() || (resource != null && (isOwner(resource.data.submitterId) || isOwner(resource.data.assignedToUserId)));
-      allow delete: if isManager() || (resource != null && isOwner(resource.data.submitterId));
+      allow create: if isSignedIn();
+      allow update: if isManager() || (isSignedIn() && (request.auth.uid == resource.data.submitterId || request.auth.uid == resource.data.assignedToUserId));
+      allow delete: if isManager() || (isSignedIn() && request.auth.uid == resource.data.submitterId);
     }
   }
 }
