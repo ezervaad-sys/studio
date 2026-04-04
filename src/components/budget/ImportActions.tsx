@@ -35,10 +35,9 @@ export function ImportActions({ onImport }: ImportActionsProps) {
     let str = String(val).trim();
     if (!str || str === "0" || str === "-" || str === "0.00") return 0;
 
-    // ניקוי סימני מטבע ורווחים
+    // ניקוי סימני מטבע ורווחים, השארת נקודה/פסיק כסימן עשרוני
     let cleaned = str.replace(/[₪$\s,]/g, '');
     
-    // אם יש נקודה, נניח שהיא עשרונית. אם יש פסיק שנותר, ננקה אותו.
     const num = parseFloat(cleaned);
     return isNaN(num) ? 0 : num;
   };
@@ -126,11 +125,12 @@ export function ImportActions({ onImport }: ImportActionsProps) {
     setIsImporting(true);
     try {
       const rawRows = await processFileRaw(file);
-      const ignoreKeywords = ["יתרת פתיחה", "יתרה קודמת", "סיכום", "יתרה ליום", "עברה מיתרה"];
+      const ignoreKeywords = ["יתרת פתיחה", "יתרה קודמת", "סיכום", "יתרה ליום", "עברה מיתרה", "משיכת שיק"];
       
       let headerRowIndex = -1;
       const targetKeywords = ["תאריך", "תיאור", "חובה", "זכות"];
       
+      // חיפוש שורת הכותרות
       for (let i = 0; i < Math.min(rawRows.length, 50); i++) {
         const row = (rawRows[i] || []).map(c => String(c || "").trim());
         const matchCount = targetKeywords.filter(k => row.some(cell => cell === k || cell.includes(k))).length;
@@ -146,7 +146,7 @@ export function ImportActions({ onImport }: ImportActionsProps) {
 
       const headers = rawRows[headerRowIndex].map(h => String(h || "").trim());
       
-      // זיהוי אינדקסים מדויק
+      // זיהוי אינדקסים מדויק בלבד
       const dateIdx = headers.findIndex(h => h === "תאריך");
       const descIdx = headers.findIndex(h => h === "תיאור");
       const typeIdx = headers.findIndex(h => h === "סוג פעולה");
@@ -164,14 +164,15 @@ export function ImportActions({ onImport }: ImportActionsProps) {
         const actionType = typeIdx !== -1 ? String(row[typeIdx] || "").trim() : "";
         const fullDesc = [actionType, mainDesc].filter(Boolean).join(" - ");
 
-        // 1. סינון לפי מילות מפתח
+        // 1. סינון מחמיר לפי מילות מפתח בתיאור
         if (ignoreKeywords.some(keyword => fullDesc.includes(keyword))) continue;
 
-        // 2. קריאת סכומים אך ורק מעמודות חובה וזכות - התעלמות מוחלטת מעמודת היתרה
+        // 2. קריאת סכומים אך ורק מעמודות חובה וזכות - התעלמות מוחלטת מכל עמודה אחרת (כולל יתרה)
         const creditVal = creditIdx !== -1 ? Math.abs(parseAmount(row[creditIdx])) : 0;
         const debitVal = debitIdx !== -1 ? Math.abs(parseAmount(row[debitIdx])) : 0;
 
-        // 3. הגנה קריטית: אם אין ערך בחובה או בזכות - דלג מיד (מונע ייבוא יתרת פתיחה שאין לה תנועה)
+        // 3. הגנה קריטית: אם אין ערך בחובה או בזכות - דלג מיד.
+        // זה מבטיח ששורות כמו "יתרת פתיחה" שיש בהן רק יתרה (ולא תנועה) יסוננו.
         if (creditVal === 0 && debitVal === 0) continue;
 
         let amount = 0;
