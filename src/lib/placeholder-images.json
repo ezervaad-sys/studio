@@ -7,6 +7,12 @@
       "imageHint": "community landscape"
     },
     {
+      "id": "ezer-logo",
+      "description": "The official logo of Ezer community",
+      "imageUrl": "https://picsum.photos/seed/ezer-logo/200/200",
+      "imageHint": "nature logo"
+    },
+    {
       "id": "news-security",
       "description": "Security and safety theme",
       "imageUrl": "https://picsum.photos/seed/sec1/600/400",

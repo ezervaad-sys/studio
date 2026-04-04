@@ -19,13 +19,15 @@ import {
   Trash2,
   Bell,
   Loader2,
-  Clock
+  Clock,
+  MapPin
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { useCollection, useFirestore, useMemoFirebase, useUser } from "@/firebase";
 import { collection, query, orderBy, limit } from "firebase/firestore";
+import Image from "next/image";
 
 export default function DashboardPage() {
   const db = useFirestore();
@@ -42,7 +44,7 @@ export default function DashboardPage() {
     return query(
       collection(db, "bulletin_board_posts"), 
       orderBy("postDate", "desc"),
-      limit(10) // Fetch a bit more to handle client-side expiry filtering
+      limit(10)
     );
   }, [db, user]);
 
@@ -58,7 +60,7 @@ export default function DashboardPage() {
         if (now > cleanupTime) return false;
       }
       return true;
-    }).slice(0, 5); // Final top 5
+    }).slice(0, 5);
   }, [rawAnnouncements]);
 
   const getCategoryIcon = (item: Announcement) => {
@@ -89,9 +91,39 @@ export default function DashboardPage() {
 
   return (
     <div className="flex flex-col gap-8" dir="rtl">
+      {/* Hero Section with Logo */}
+      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-l from-primary/10 via-background to-accent/5 border p-8 shadow-sm">
+        <div className="relative z-10 flex flex-col md:flex-row items-center gap-8">
+          <div className="relative h-32 w-32 shrink-0 overflow-hidden rounded-full border-4 border-white shadow-xl bg-white">
+            <Image 
+              src="https://picsum.photos/seed/ezer-logo/200/200" 
+              alt="לוגו יישוב עזר" 
+              fill 
+              className="object-cover"
+              data-ai-hint="nature logo"
+            />
+          </div>
+          <div className="flex flex-col text-center md:text-right gap-2">
+            <div className="flex items-center justify-center md:justify-start gap-2 text-accent font-bold">
+              <MapPin className="h-4 w-4" />
+              <span>מועצה אזורית באר טוביה</span>
+            </div>
+            <h1 className="text-4xl font-black tracking-tight text-primary md:text-5xl">יישוב עזר</h1>
+            <p className="text-lg text-muted-foreground font-medium max-w-xl">
+              ברוכים הבאים למערכת "עזר קישור" - הבית הדיגיטלי לניהול התקציב, הפניות והקהילה של יישוב עזר.
+            </p>
+          </div>
+        </div>
+        {/* Background Decorative Element */}
+        <div className="absolute -left-20 -top-20 h-64 w-64 rounded-full bg-primary/5 blur-3xl" />
+        <div className="absolute -right-20 -bottom-20 h-64 w-64 rounded-full bg-accent/5 blur-3xl" />
+      </div>
+
       <div className="flex flex-col gap-2">
-        <h1 className="text-3xl font-extrabold tracking-tight text-primary">שלום, ועד עזר</h1>
-        <p className="text-muted-foreground">סקירה כללית של מצב היישוב והתקציב להיום.</p>
+        <h2 className="text-2xl font-bold tracking-tight text-foreground/80 flex items-center gap-2">
+          סקירה פיננסית שנתית
+        </h2>
+        <p className="text-sm text-muted-foreground">מעקב אחר הכנסות מול הוצאות בזמן אמת.</p>
       </div>
 
       <FinancialOverview transactions={transactions} />
