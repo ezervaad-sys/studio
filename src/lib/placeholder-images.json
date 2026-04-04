@@ -8,9 +8,9 @@
     },
     {
       "id": "ezer-logo",
-      "description": "The official logo of Ezer community",
-      "imageUrl": "https://picsum.photos/seed/ezer-logo-v2/200/200",
-      "imageHint": "village symbol"
+      "description": "הלוגו הרשמי של מושב עזר - בתים ירוקים וקשת בענן",
+      "imageUrl": "https://picsum.photos/seed/ezer-official-logo/400/400",
+      "imageHint": "village logo houses green"
     },
     {
       "id": "news-security",
