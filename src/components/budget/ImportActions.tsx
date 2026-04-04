@@ -40,17 +40,19 @@ export function ImportActions({ onImport }: ImportActionsProps) {
     // ניקוי סימני מטבע ורווחים
     let cleaned = str.replace(/[₪$\s,]/g, '');
     
-    // זיהוי פורמט עשרוני
+    // זיהוי פורמט עשרוני ישראלי/אירופאי (נקודה לאלפים, פסיק לעשרוני) לעומת אמריקאי
     if (cleaned.includes('.') && cleaned.includes(',')) {
       const lastComma = cleaned.lastIndexOf(',');
       const lastDot = cleaned.lastIndexOf('.');
       if (lastComma > lastDot) {
+        // פורמט אמריקאי: 1,000.50 -> ניקוי פסיק
         cleaned = cleaned.replace(/\./g, '').replace(',', '.');
       } else {
+        // פורמט אירופאי: 1.000,50 -> ניקוי נקודה והפיכת פסיק לנקודה
         cleaned = cleaned.replace(/,/g, '');
       }
     } else if (cleaned.includes(',')) {
-      // אם יש רק פסיק, נבדוק אם הוא משמש כנקודה עשרונית (נפוץ בייצוא בנקים מסוימים)
+      // אם יש רק פסיק, נבדוק אם הוא משמש כנקודה עשרונית (נפוץ בבנקים מסוימים)
       const parts = cleaned.split(',');
       if (parts[1] && parts[1].length <= 2) {
         cleaned = cleaned.replace(',', '.');
@@ -149,6 +151,7 @@ export function ImportActions({ onImport }: ImportActionsProps) {
       const targetKeywords = ["תאריך", "תיאור", "חובה", "זכות"];
       let headerRowIndex = -1;
       
+      // חיפוש שורת הכותרות ב-50 השורות הראשונות
       for (let i = 0; i < Math.min(rawRows.length, 50); i++) {
         const row = (rawRows[i] || []).map(c => String(c || "").trim());
         const matchCount = targetKeywords.filter(k => row.some(cell => cell === k || cell.includes(k))).length;
@@ -188,19 +191,30 @@ export function ImportActions({ onImport }: ImportActionsProps) {
         const debitVal = Math.abs(parseAmount(row[debitIdx]));
         const balanceVal = Math.abs(parseAmount(row[balanceIdx]));
 
+        // בדיקת תאריך וקיום סכום
         if (!dateVal || (creditVal === 0 && debitVal === 0)) continue;
+
+        // התעלמות משורות משיכת שיק לפי דרישה
         if (rawDesc.includes('משיכת שיק')) continue;
 
         let amount = 0;
         let type: Transaction['type'] = 'expense';
 
-        // לוגיקה מחמירה: אנחנו לוקחים רק מחובה או מזכות, ומבטיחים שזה לא היתרה
+        // לוגיקה מחמירה: אנחנו לוקחים רק מחובה או מזכות, ומבטיחים שזה לא היתרה המצטברת
+        // בבנקים בדרך כלל היתרה מופיעה בכל שורה והיא סכום גבוה. 
+        // הסכום של הפעולה יהיה רק באחת מהעמודות (חובה או זכות) והוא כמעט תמיד שונה מהיתרה (אלא אם היתרה התאפסה בדיוק)
         if (creditVal !== 0 && creditVal !== balanceVal) {
           amount = creditVal;
           type = 'income';
         } else if (debitVal !== 0 && debitVal !== balanceVal) {
           amount = debitVal;
           type = 'expense';
+        }
+
+        // מקרה קצה: אם היתרה היא 0 והסכום הוא גם 0, או שהפעולה עצמה יצרה יתרה ששווה לסכום (נדיר)
+        if (amount === 0) {
+           if (creditVal > 0) { amount = creditVal; type = 'income'; }
+           else if (debitVal > 0) { amount = debitVal; type = 'expense'; }
         }
 
         if (amount === 0) continue;
@@ -306,3 +320,4 @@ export function ImportActions({ onImport }: ImportActionsProps) {
     </div>
   );
 }
+
