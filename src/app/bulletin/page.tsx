@@ -32,7 +32,8 @@ import {
   useFirestore, 
   useMemoFirebase,
   addDocumentNonBlocking,
-  deleteDocumentNonBlocking
+  deleteDocumentNonBlocking,
+  useUser
 } from "@/firebase";
 import { collection, doc, query, orderBy } from "firebase/firestore";
 import {
@@ -52,6 +53,7 @@ import { useToast } from "@/hooks/use-toast";
 export default function BulletinBoardPage() {
   const { toast } = useToast();
   const db = useFirestore();
+  const { user } = useUser();
   const [searchTerm, setSearchTerm] = useState("");
   const [activeCategory, setActiveCategory] = useState("All");
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -111,6 +113,15 @@ export default function BulletinBoardPage() {
 
   const handleAddAnnouncement = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (!user) {
+      toast({
+        variant: "destructive",
+        title: "שגיאה",
+        description: "עליך להיות מחובר כדי לפרסם הודעה.",
+      });
+      return;
+    }
+
     const formData = new FormData(e.currentTarget);
     
     const newPost = {
@@ -120,7 +131,7 @@ export default function BulletinBoardPage() {
       urgent: formData.get("urgent") === "true",
       postDate: new Date().toISOString(),
       status: "Published",
-      authorId: "admin-user", // In a real app, this would be the current user's ID
+      authorId: user.uid,
       isPinned: false
     };
 
