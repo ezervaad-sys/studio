@@ -94,16 +94,18 @@ export default function DashboardPage() {
 
   return (
     <div className="flex flex-col gap-8" dir="rtl">
-      {/* Hero Section with Logo */}
+      {/* Hero Section with Prominent Logo */}
       <div className="relative overflow-hidden rounded-2xl bg-gradient-to-l from-primary/10 via-background to-accent/5 border p-8 shadow-sm">
         <div className="relative z-10 flex flex-col md:flex-row items-center gap-8">
-          <div className="relative h-32 w-32 shrink-0 overflow-hidden rounded-full border-4 border-white shadow-xl bg-white">
+          {/* Logo Container - Adjusted for full display */}
+          <div className="relative h-40 w-56 shrink-0 overflow-hidden rounded-xl border-2 border-white/50 shadow-lg bg-white/80 backdrop-blur-sm p-2">
             <Image 
-              src={logoImage?.imageUrl || "https://picsum.photos/seed/ezer-logo/200/200"} 
+              src={logoImage?.imageUrl || "https://picsum.photos/seed/ezer-logo/400/300"} 
               alt={logoImage?.description || "לוגו יישוב עזר"} 
               fill 
-              className="object-cover"
-              data-ai-hint={logoImage?.imageHint || "nature logo"}
+              className="object-contain"
+              priority
+              data-ai-hint="village logo"
             />
           </div>
           <div className="flex flex-col text-center md:text-right gap-2">
