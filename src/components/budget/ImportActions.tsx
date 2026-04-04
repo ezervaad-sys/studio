@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useRef } from "react";
@@ -29,29 +30,20 @@ export function ImportActions({ onImport }: ImportActionsProps) {
 
   const parseAmount = (val: any): number => {
     if (val === undefined || val === null || val === "") return 0;
-    if (typeof val === 'number') return val;
+    if (typeof val === 'number') return isNaN(val) ? 0 : val;
     
     let str = String(val).trim();
     if (!str || str === "0" || str === "-" || str === "0.00") return 0;
 
-    const isNegative = str.includes('(') || str.includes('-');
-    
     // ניקוי סימני מטבע ורווחים
-    let cleaned = str.replace(/[₪$\s,]/g, '');
+    let cleaned = str.replace(/[₪$\s]/g, '');
     
-    // זיהוי פורמט עשרוני ישראלי/אירופאי (נקודה לאלפים, פסיק לעשרוני) לעומת אמריקאי
-    if (cleaned.includes('.') && cleaned.includes(',')) {
-      const lastComma = cleaned.lastIndexOf(',');
-      const lastDot = cleaned.lastIndexOf('.');
-      if (lastComma > lastDot) {
-        // פורמט אמריקאי: 1,000.50 -> ניקוי פסיק
-        cleaned = cleaned.replace(/,/g, '');
-      } else {
-        // פורמט אירופאי: 1.000,50 -> ניקוי נקודה והפיכת פסיק לנקודה
-        cleaned = cleaned.replace(/\./g, '').replace(',', '.');
-      }
+    // טיפול בפורמט מספרים (פסיק לאלפים לעומת פסיק עשרוני)
+    // אם יש גם פסיק וגם נקודה: 1,234.56
+    if (cleaned.includes(',') && cleaned.includes('.')) {
+      cleaned = cleaned.replace(/,/g, '');
     } else if (cleaned.includes(',')) {
-      // אם יש רק פסיק, נבדוק אם הוא משמש כנקודה עשרונית
+      // אם יש רק פסיק, נבדוק אם הוא משמש כנקודה עשרונית (נפוץ בישראל בייצוא מסוים)
       const parts = cleaned.split(',');
       if (parts[1] && parts[1].length <= 2) {
         cleaned = cleaned.replace(',', '.');
@@ -61,7 +53,7 @@ export function ImportActions({ onImport }: ImportActionsProps) {
     }
 
     const num = parseFloat(cleaned);
-    return isNaN(num) ? 0 : (isNegative ? -Math.abs(num) : Math.abs(num));
+    return isNaN(num) ? 0 : num;
   };
 
   const parseHebrewDate = (val: any): string => {
@@ -147,14 +139,12 @@ export function ImportActions({ onImport }: ImportActionsProps) {
     setIsImporting(true);
     try {
       const rawRows = await processFileRaw(file);
-      // מילות מפתח לזיהוי כותרות
-      const targetKeywords = ["תאריך", "תיאור", "חובה", "זכות"];
-      // מילות מפתח לסינון שורות לא רלוונטיות
-      const ignoreKeywords = ["יתרת פתיחה", "יתרה קודמת", "סיכום", "יתרה ליום", "יתרה מצטברת", "עברה מיתרה", "משיכת שיק"];
+      const ignoreKeywords = ["יתרת פתיחה", "יתרה קודמת", "סיכום", "יתרה ליום", "עברה מיתרה"];
       
       let headerRowIndex = -1;
+      const targetKeywords = ["תאריך", "תיאור", "חובה", "זכות"];
       
-      for (let i = 0; i < Math.min(rawRows.length, 100); i++) {
+      for (let i = 0; i < Math.min(rawRows.length, 50); i++) {
         const row = (rawRows[i] || []).map(c => String(c || "").trim());
         const matchCount = targetKeywords.filter(k => row.some(cell => cell === k || cell.includes(k))).length;
         if (matchCount >= 3) {
@@ -168,7 +158,8 @@ export function ImportActions({ onImport }: ImportActionsProps) {
       }
 
       const headers = rawRows[headerRowIndex].map(h => String(h || "").trim());
-      // זיהוי אינדקסים מדויקים
+      
+      // זיהוי אינדקסים מדויק
       const dateIdx = headers.findIndex(h => h === "תאריך");
       const descIdx = headers.findIndex(h => h === "תיאור");
       const typeIdx = headers.findIndex(h => h === "סוג פעולה");
@@ -183,24 +174,20 @@ export function ImportActions({ onImport }: ImportActionsProps) {
         const row = dataRows[i];
         if (!row || row.length === 0) continue;
 
-        const dateVal = row[dateIdx];
-        const actionType = typeIdx !== -1 ? String(row[typeIdx] || "").trim() : "";
         const mainDesc = descIdx !== -1 ? String(row[descIdx] || "").trim() : "";
-        const rawDesc = [actionType, mainDesc].filter(Boolean).join(" - ");
-        
-        // 1. סינון לפי מילות מפתח בתיאור (יתרת פתיחה וכו')
-        if (ignoreKeywords.some(keyword => rawDesc.includes(keyword))) continue;
+        const actionType = typeIdx !== -1 ? String(row[typeIdx] || "").trim() : "";
+        const fullDesc = [actionType, mainDesc].filter(Boolean).join(" - ");
 
-        const creditVal = Math.abs(parseAmount(row[creditIdx]));
-        const debitVal = Math.abs(parseAmount(row[debitIdx]));
-        const balanceVal = balanceIdx !== -1 ? Math.abs(parseAmount(row[balanceIdx])) : null;
+        // 1. סינון לפי מילות מפתח
+        if (ignoreKeywords.some(keyword => fullDesc.includes(keyword))) continue;
 
-        // 2. בדיקה קריטית: אם אין ערך בחובה או בזכות - דלג
+        // 2. קריאת סכומים אך ורק מעמודות חובה וזכות
+        const creditVal = creditIdx !== -1 ? Math.abs(parseAmount(row[creditIdx])) : 0;
+        const debitVal = debitIdx !== -1 ? Math.abs(parseAmount(row[debitIdx])) : 0;
+
+        // 3. הגנה קריטית: אם אין ערך בחובה או בזכות - דלג מיד (מונע ייבוא יתרת פתיחה שאין לה תנועה)
         if (creditVal === 0 && debitVal === 0) continue;
-        
-        // 3. הגנה מפני יתרה: אם הסכום זהה ליתרה (והיתרה אינה 0), זהו סימן מחשיד
-        // אך אנחנו נסמוך בעיקר על כך שלקחנו רק מעמודות חובה/זכות.
-        
+
         let amount = 0;
         let type: Transaction['type'] = 'expense';
 
@@ -216,8 +203,8 @@ export function ImportActions({ onImport }: ImportActionsProps) {
 
         let category = 'Uncategorized';
         try {
-          if (rawDesc.length > 1) {
-            const aiResponse = await categorizeBankTransaction({ transactionDescription: rawDesc });
+          if (fullDesc.length > 1) {
+            const aiResponse = await categorizeBankTransaction({ transactionDescription: fullDesc });
             category = aiResponse.category;
           }
         } catch (e) {
@@ -226,9 +213,9 @@ export function ImportActions({ onImport }: ImportActionsProps) {
 
         processed.push({
           id: `bank-${Date.now()}-${i}`,
-          date: parseHebrewDate(dateVal),
+          date: parseHebrewDate(row[dateIdx]),
           amount,
-          description: rawDesc,
+          description: fullDesc,
           type,
           category,
           isProjected: false,
@@ -240,7 +227,7 @@ export function ImportActions({ onImport }: ImportActionsProps) {
         toast({ 
           variant: "destructive", 
           title: "לא יובאו תנועות", 
-          description: "לא נמצאו פעולות תקינות. וודא שהקובץ אינו מכיל רק יתרות פתיחה/סיכום." 
+          description: "לא נמצאו פעולות עם סכומים בעמודות חובה/זכות. וודא שהקובץ תקין." 
         });
       } else {
         onImport(processed, 'bank');
