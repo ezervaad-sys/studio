@@ -5,7 +5,7 @@ import { useState, useMemo } from "react";
 import { Announcement } from "@/lib/types";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Megaphone, Calendar, ShieldAlert, Hammer, Info, Plus, Search, X } from "lucide-react";
+import { Megaphone, Calendar, ShieldAlert, Hammer, Info, Plus, Search, X, Bell, Construction, PartyPopper } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -66,9 +66,18 @@ export default function BulletinBoardPage() {
   const getCategoryIcon = (category: Announcement['category']) => {
     switch (category) {
       case 'Security': return <ShieldAlert className="h-4 w-4" />;
-      case 'Infrastructure': return <Hammer className="h-4 w-4" />;
-      case 'Event': return <Calendar className="h-4 w-4" />;
+      case 'Infrastructure': return <Construction className="h-4 w-4" />;
+      case 'Event': return <PartyPopper className="h-4 w-4" />;
       default: return <Info className="h-4 w-4" />;
+    }
+  };
+
+  const getCategoryColor = (category: Announcement['category']) => {
+    switch (category) {
+      case 'Security': return 'text-red-600 bg-red-100';
+      case 'Infrastructure': return 'text-orange-600 bg-orange-100';
+      case 'Event': return 'text-purple-600 bg-purple-100';
+      default: return 'text-blue-600 bg-blue-100';
     }
   };
 
@@ -83,10 +92,13 @@ export default function BulletinBoardPage() {
   };
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-6" dir="rtl">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <h1 className="text-3xl font-bold text-primary">לוח מודעות היישוב</h1>
+          <h1 className="text-3xl font-bold text-primary flex items-center gap-2">
+            <Megaphone className="h-8 w-8 text-accent" />
+            לוח מודעות היישוב
+          </h1>
           <p className="text-muted-foreground">כל העדכונים וההודעות הרשמיות של ועד היישוב לתושבים.</p>
         </div>
         <Button className="bg-accent hover:bg-accent/90 text-white w-fit">
@@ -135,9 +147,18 @@ export default function BulletinBoardPage() {
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           {filteredItems.map((item) => (
             <Card key={item.id} className={cn(
-              "flex flex-col overflow-hidden border-none shadow-md transition-all hover:shadow-xl group",
+              "flex flex-col overflow-hidden border-none shadow-md transition-all hover:shadow-xl group relative",
               item.urgent ? "ring-2 ring-expense ring-offset-2" : ""
             )}>
+              {item.urgent && (
+                <div className="absolute top-4 left-4 z-20 animate-pulse">
+                  <Badge variant="destructive" className="flex items-center gap-1 shadow-lg">
+                    <Bell className="h-3 w-3" />
+                    דחוף
+                  </Badge>
+                </div>
+              )}
+              
               <div className="relative h-48 w-full overflow-hidden">
                 <Image 
                   src={item.imageUrl} 
@@ -148,8 +169,8 @@ export default function BulletinBoardPage() {
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
                 <div className="absolute bottom-3 right-3">
-                  <Badge variant={item.urgent ? "destructive" : "secondary"} className="text-xs backdrop-blur-md">
-                    <span className="flex items-center gap-1">
+                  <Badge variant="secondary" className={cn("text-xs backdrop-blur-md border-none", getCategoryColor(item.category))}>
+                    <span className="flex items-center gap-1.5 font-bold">
                       {getCategoryIcon(item.category)}
                       {getCategoryLabel(item.category)}
                     </span>
@@ -158,13 +179,16 @@ export default function BulletinBoardPage() {
               </div>
               
               <CardHeader className="pb-2">
-                <div className="flex justify-between items-center mb-1">
+                <div className="flex justify-between items-center mb-2">
                   <span className="text-[10px] text-muted-foreground font-medium flex items-center gap-1">
                     <Calendar className="h-3 w-3" />
                     {item.date}
                   </span>
                 </div>
-                <CardTitle className="text-lg font-bold leading-tight group-hover:text-primary transition-colors">
+                <CardTitle className="text-lg font-bold leading-tight group-hover:text-primary transition-colors flex items-start gap-2">
+                   <span className={cn("p-1.5 rounded-md shrink-0 mt-0.5", getCategoryColor(item.category))}>
+                    {getCategoryIcon(item.category)}
+                   </span>
                   {item.title}
                 </CardTitle>
               </CardHeader>
