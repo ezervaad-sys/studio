@@ -48,11 +48,11 @@ export default function UsefulInfoPage() {
     },
     {
       title: "איסוף פסולת אלקטרונית",
-      description: "מידע על מועדי איסוף ונקודות מיחזור לפסולת אלקטרונית ביישוב.",
+      description: "מידע על מועדי איסוף והזמנת פינוי לפסולת אלקטרונית ביישוב.",
       icon: Trash2,
       action: {
-        label: "מידע נוסף",
-        href: "https://www.beer-tuvia.org.il/%D7%90%D7%92%D7%A3-%D7%A9%D7%A4%D7%A2/",
+        label: "הזמן פינוי",
+        href: "https://mai.org.il/%D7%9ה%D7%96%D7%9E%D7%A0%D7%AA-%D7%90%D7%99%D7%A1%D7%95%D7%A3/?cityName=%D7%91%D7%90%D7%A8+%D7%98%D7%95%D7%91%D7%99%D7%94",
         icon: ExternalLink
       }
     }
