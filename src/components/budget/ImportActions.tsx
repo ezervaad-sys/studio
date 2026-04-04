@@ -36,22 +36,9 @@ export function ImportActions({ onImport }: ImportActionsProps) {
     if (!str || str === "0" || str === "-" || str === "0.00") return 0;
 
     // ניקוי סימני מטבע ורווחים
-    let cleaned = str.replace(/[₪$\s]/g, '');
+    let cleaned = str.replace(/[₪$\s,]/g, '');
     
-    // טיפול בפורמט מספרים (פסיק לאלפים לעומת פסיק עשרוני)
-    // אם יש גם פסיק וגם נקודה: 1,234.56
-    if (cleaned.includes(',') && cleaned.includes('.')) {
-      cleaned = cleaned.replace(/,/g, '');
-    } else if (cleaned.includes(',')) {
-      // אם יש רק פסיק, נבדוק אם הוא משמש כנקודה עשרונית (נפוץ בישראל בייצוא מסוים)
-      const parts = cleaned.split(',');
-      if (parts[1] && parts[1].length <= 2) {
-        cleaned = cleaned.replace(',', '.');
-      } else {
-        cleaned = cleaned.replace(',', '');
-      }
-    }
-
+    // אם יש נקודה, נניח שהיא עשרונית. אם יש פסיק שנותר, ננקה אותו.
     const num = parseFloat(cleaned);
     return isNaN(num) ? 0 : num;
   };
@@ -165,7 +152,6 @@ export function ImportActions({ onImport }: ImportActionsProps) {
       const typeIdx = headers.findIndex(h => h === "סוג פעולה");
       const debitIdx = headers.findIndex(h => h === "חובה");
       const creditIdx = headers.findIndex(h => h === "זכות");
-      const balanceIdx = headers.findIndex(h => h === "יתרה");
 
       const processed: Transaction[] = [];
       const dataRows = rawRows.slice(headerRowIndex + 1);
@@ -181,7 +167,7 @@ export function ImportActions({ onImport }: ImportActionsProps) {
         // 1. סינון לפי מילות מפתח
         if (ignoreKeywords.some(keyword => fullDesc.includes(keyword))) continue;
 
-        // 2. קריאת סכומים אך ורק מעמודות חובה וזכות
+        // 2. קריאת סכומים אך ורק מעמודות חובה וזכות - התעלמות מוחלטת מעמודת היתרה
         const creditVal = creditIdx !== -1 ? Math.abs(parseAmount(row[creditIdx])) : 0;
         const debitVal = debitIdx !== -1 ? Math.abs(parseAmount(row[debitIdx])) : 0;
 
