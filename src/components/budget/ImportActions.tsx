@@ -3,7 +3,7 @@
 
 import { useState, useRef } from "react";
 import { Button } from "@/components/ui/button";
-import { Plus, Table as TableIcon, Banknote, Loader2, FileSpreadsheet, Upload } from "lucide-react";
+import { Plus, Banknote, Loader2, Upload } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -32,15 +32,20 @@ export function ImportActions({ onImport }: ImportActionsProps) {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = (e) => {
-        const data = e.target?.result;
-        const workbook = XLSX.read(data, { type: "binary" });
-        const sheetName = workbook.SheetNames[0];
-        const sheet = workbook.Sheets[sheetName];
-        const json = XLSX.utils.sheet_to_json(sheet);
-        resolve(json);
+        try {
+          const data = e.target?.result;
+          const workbook = XLSX.read(data, { type: "array" });
+          const sheetName = workbook.SheetNames[0];
+          const sheet = workbook.Sheets[sheetName];
+          const json = XLSX.utils.sheet_to_json(sheet, { raw: false, dateNF: 'yyyy-mm-dd' });
+          console.log("Parsed Excel Data:", json);
+          resolve(json);
+        } catch (err) {
+          reject(err);
+        }
       };
       reader.onerror = reject;
-      reader.readAsBinaryString(file);
+      reader.readAsArrayBuffer(file);
     });
   };
 
@@ -52,17 +57,23 @@ export function ImportActions({ onImport }: ImportActionsProps) {
     try {
       const data = await processFile(file);
       
-      const mapped: Transaction[] = data.map((row: any, index) => ({
-        id: `var-${Date.now()}-${index}`,
-        date: row["תאריך"] || row["Date"] || new Date().toISOString(),
-        amount: parseFloat(row["סכום"] || row["Amount"] || "0"),
-        description: row["תיאור"] || row["Description"] || "הוצאה ללא תיאור",
-        payee: row["מוטב"] || row["Payee"] || "",
-        category: 'Variable Expense',
-        type: 'expense',
-        isProjected: false,
-        source: 'variable_sheet'
-      })).filter(t => t.amount > 0);
+      const mapped: Transaction[] = data.map((row: any, index) => {
+        const amountStr = row["סכום"] || row["Amount"] || row["סה\"כ"] || "0";
+        const dateStr = row["תאריך"] || row["Date"] || new Date().toISOString();
+        const description = row["תיאור"] || row["Description"] || row["פרטים"] || "הוצאה ללא תיאור";
+        
+        return {
+          id: `var-${Date.now()}-${index}`,
+          date: new Date(dateStr).toISOString(),
+          amount: Math.abs(parseFloat(String(amountStr).replace(/[^0-9.-]+/g, ""))),
+          description: description,
+          payee: row["מוטב"] || row["Payee"] || "",
+          category: 'Variable Expense',
+          type: 'expense',
+          isProjected: false,
+          source: 'variable_sheet'
+        };
+      }).filter(t => t.amount > 0);
 
       onImport(mapped, 'variable');
       toast({ 
@@ -70,6 +81,7 @@ export function ImportActions({ onImport }: ImportActionsProps) {
         description: `יובאו ${mapped.length} שורות מהקובץ ${file.name}` 
       });
     } catch (error) {
+      console.error("Variable import error:", error);
       toast({ variant: "destructive", title: "שגיאה בייבוא", description: "לא ניתן היה לקרוא את הקובץ." });
     } finally {
       setIsImporting(false);
@@ -91,9 +103,11 @@ export function ImportActions({ onImport }: ImportActionsProps) {
       for (let i = 0; i < data.length; i++) {
         const row = data[i];
         const description = row["תיאור"] || row["Description"] || row["פרטים"] || "";
-        const amount = parseFloat(row["סכום"] || row["Amount"] || row["חובה/זכות"] || "0");
-        const date = row["תאריך"] || row["Date"] || new Date().toISOString();
+        const amountStr = row["סכום"] || row["Amount"] || row["חובה/זכות"] || row["זכות/חובה"] || "0";
+        const dateStr = row["תאריך"] || row["Date"] || new Date().toISOString();
 
+        const amount = parseFloat(String(amountStr).replace(/[^0-9.-]+/g, ""));
+        
         if (!description || amount === 0) continue;
         if (description.includes('משיכת שיק')) continue;
 
@@ -102,12 +116,12 @@ export function ImportActions({ onImport }: ImportActionsProps) {
           const aiResponse = await categorizeBankTransaction({ transactionDescription: description });
           category = aiResponse.category;
         } catch (e) {
-          console.error("AI Categorization failed", e);
+          console.error("AI Categorization failed for row:", description, e);
         }
 
         processed.push({
           id: `bank-${Date.now()}-${i}`,
-          date: new Date(date).toISOString(),
+          date: new Date(dateStr).toISOString(),
           amount: Math.abs(amount),
           description,
           type: amount < 0 ? 'expense' : 'income',
@@ -120,6 +134,7 @@ export function ImportActions({ onImport }: ImportActionsProps) {
       onImport(processed, 'bank');
       toast({ title: "סנכרון בנק הושלם", description: `עובדו ${processed.length} תנועות מהקובץ ${file.name}` });
     } catch (error) {
+      console.error("Bank import error:", error);
       toast({ variant: "destructive", title: "שגיאה בייבוא", description: "לא ניתן היה לעבד את תנועות הבנק." });
     } finally {
       setIsImporting(false);
@@ -129,7 +144,6 @@ export function ImportActions({ onImport }: ImportActionsProps) {
 
   return (
     <div className="flex flex-wrap gap-4 mb-8">
-      {/* Hidden Inputs */}
       <input 
         type="file" 
         ref={variableFileInputRef} 
