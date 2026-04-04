@@ -27,24 +27,6 @@ export function ImportActions({ onImport }: ImportActionsProps) {
   const bankFileInputRef = useRef<HTMLInputElement>(null);
   const variableFileInputRef = useRef<HTMLInputElement>(null);
 
-  // פונקציה גמישה למציאת ערך לפי תבניות של שמות עמודות
-  const findValue = (row: any, patterns: string[]): any => {
-    const keys = Object.keys(row);
-    const cleanKeys = keys.map(k => ({ original: k, clean: String(k).trim().toLowerCase() }));
-    
-    for (const pattern of patterns) {
-      const lowerPattern = pattern.trim().toLowerCase();
-      // חיפוש התאמה מדויקת
-      let found = cleanKeys.find(k => k.clean === lowerPattern);
-      if (!found) {
-        // חיפוש התאמה חלקית (מכיל את המילה)
-        found = cleanKeys.find(k => k.clean.includes(lowerPattern) || lowerPattern.includes(k.clean));
-      }
-      if (found) return row[found.original];
-    }
-    return null;
-  };
-
   // ניקוי ופיענוח מספרים (כולל טיפול בסימני ₪, פסיקים וסוגריים)
   const parseAmount = (val: any): number => {
     if (val === undefined || val === null || val === "") return 0;
@@ -61,18 +43,18 @@ export function ImportActions({ onImport }: ImportActionsProps) {
     return isNegative ? -num : num;
   };
 
-  const processFile = async (file: File): Promise<any[]> => {
+  const processFileRaw = async (file: File): Promise<any[][]> => {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = (e) => {
         try {
           const data = e.target?.result;
-          const workbook = XLSX.read(data, { type: "array" });
+          const workbook = XLSX.read(data, { type: "array", cellDates: true });
           const sheetName = workbook.SheetNames[0];
           const sheet = workbook.Sheets[sheetName];
-          // defval: "" מבטיח שנקבל ערך ריק ולא undefined על תאים ריקים
-          const json = XLSX.utils.sheet_to_json(sheet, { defval: "" });
-          resolve(json);
+          // קבלת הנתונים כמערך של מערכים (Raw) כדי שנוכל לחפש את הכותרות בעצמנו
+          const rawData = XLSX.utils.sheet_to_json(sheet, { header: 1 }) as any[][];
+          resolve(rawData);
         } catch (err) {
           reject(err);
         }
@@ -88,22 +70,43 @@ export function ImportActions({ onImport }: ImportActionsProps) {
 
     setIsImporting(true);
     try {
-      const data = await processFile(file);
+      const rawRows = await processFileRaw(file);
+      if (rawRows.length < 2) throw new Error("File is empty");
+
+      // חיפוש שורת הכותרת
+      const targetHeaders = ["סכום", "תאריך", "תיאור"];
+      let headerRowIndex = -1;
       
-      const mapped: Transaction[] = data.map((row: any, index) => {
-        const amountVal = findValue(row, ["סכום", "Amount", "סה\"כ", "Value", "חובה", "Debit", "תשלום"]);
-        const dateVal = findValue(row, ["תאריך", "Date", "יום", "תאריך ערך"]);
-        const descVal = findValue(row, ["תיאור", "Description", "פרטים", "ספק", "מוטב", "פעולה", "סוג פעולה"]);
-        
-        const amount = Math.abs(parseAmount(amountVal));
+      for (let i = 0; i < Math.min(rawRows.length, 20); i++) {
+        const row = rawRows[i].map(c => String(c || "").trim());
+        const matches = targetHeaders.filter(h => row.some(cell => cell.includes(h)));
+        if (matches.length >= 2) {
+          headerRowIndex = i;
+          break;
+        }
+      }
+
+      const startIdx = headerRowIndex === -1 ? 0 : headerRowIndex + 1;
+      const headers = headerRowIndex === -1 ? [] : rawRows[headerRowIndex].map(h => String(h || "").trim());
+
+      const findIdx = (names: string[]) => headers.findIndex(h => names.some(n => h.includes(n)));
+
+      const amountIdx = findIdx(["סכום", "Amount", "סה\"כ"]);
+      const dateIdx = findIdx(["תאריך", "Date"]);
+      const descIdx = findIdx(["תיאור", "Description", "פרטים"]);
+
+      const mapped: Transaction[] = rawRows.slice(startIdx).map((row, index) => {
+        const amount = Math.abs(parseAmount(amountIdx !== -1 ? row[amountIdx] : row[1]));
+        const description = String(descIdx !== -1 ? row[descIdx] : row[2] || "הוצאה");
+        const dateVal = dateIdx !== -1 ? row[dateIdx] : row[0];
+
         if (amount === 0) return null;
 
         return {
           id: `var-${Date.now()}-${index}`,
-          date: dateVal ? new Date(dateVal).toISOString() : new Date().toISOString(),
-          amount: amount,
-          description: String(descVal || "הוצאה ללא תיאור"),
-          payee: findValue(row, ["מוטב", "Payee", "שם", "לפקודת"]) || "",
+          date: dateVal instanceof Date ? dateVal.toISOString() : new Date().toISOString(),
+          amount,
+          description,
           category: 'Variable Expense',
           type: 'expense',
           isProjected: false,
@@ -111,15 +114,10 @@ export function ImportActions({ onImport }: ImportActionsProps) {
         };
       }).filter((t): t is Transaction => t !== null);
 
-      if (mapped.length === 0) {
-        toast({ variant: "destructive", title: "לא נמצאו נתונים", description: "ודא שמות העמודות בקובץ תואמים (תאריך, סכום, תיאור)." });
-      } else {
-        onImport(mapped, 'variable');
-        toast({ title: "הייבוא הושלם", description: `יובאו ${mapped.length} שורות מהקובץ ${file.name}` });
-      }
+      onImport(mapped, 'variable');
+      toast({ title: "הייבוא הושלם", description: `יובאו ${mapped.length} שורות.` });
     } catch (error) {
-      console.error("Variable import error:", error);
-      toast({ variant: "destructive", title: "שגיאה בייבוא", description: "לא ניתן היה לקרוא את הקובץ." });
+      toast({ variant: "destructive", title: "שגיאה בייבוא", description: "לא ניתן היה לעבד את הקובץ." });
     } finally {
       setIsImporting(false);
       if (variableFileInputRef.current) variableFileInputRef.current.value = "";
@@ -132,76 +130,94 @@ export function ImportActions({ onImport }: ImportActionsProps) {
 
     setIsImporting(true);
     try {
-      const data = await processFile(file);
+      const rawRows = await processFileRaw(file);
+      
+      // חיפוש שורת הכותרת בקובץ הבנק
+      const bankHeaders = ["תאריך", "תיאור", "חובה", "זכות"];
+      let headerRowIndex = -1;
+      
+      for (let i = 0; i < Math.min(rawRows.length, 50); i++) {
+        const row = rawRows[i].map(c => String(c || "").trim());
+        const matches = bankHeaders.filter(h => row.includes(h));
+        if (matches.length >= 2) {
+          headerRowIndex = i;
+          break;
+        }
+      }
+
+      if (headerRowIndex === -1) {
+        throw new Error("לא נמצאו כותרות מתאימות בקובץ (תאריך, תיאור, חובה, זכות)");
+      }
+
+      const headers = rawRows[headerRowIndex].map(h => String(h || "").trim());
+      const findIdx = (n: string) => headers.indexOf(n);
+
+      const dateIdx = findIdx("תאריך");
+      const descIdx = findIdx("תיאור");
+      const typeIdx = findIdx("סוג פעולה");
+      const debitIdx = findIdx("חובה");
+      const creditIdx = findIdx("זכות");
+
       const processed: Transaction[] = [];
+      const dataRows = rawRows.slice(headerRowIndex + 1);
 
-      toast({ title: "מעבד נתונים", description: "מנתח תנועות בנק..." });
+      toast({ title: "מעבד נתונים", description: `נמצאו ${dataRows.length} שורות פוטנציאליות...` });
 
-      for (let i = 0; i < data.length; i++) {
-        const row = data[i];
-        
-        // התאמה מדויקת לעמודות שציינת: תאריך, סוג פעולה, אסמכתא, תיאור, חובה, זכות, תאריך ערך
-        const description = findValue(row, ["תיאור", "Description", "סוג פעולה", "פרטים", "פעולה"]);
-        const dateVal = findValue(row, ["תאריך", "Date", "יום", "תאריך ערך"]);
-        
-        const creditVal = parseAmount(findValue(row, ["זכות", "Credit", "הכנסה"]));
-        const debitVal = parseAmount(findValue(row, ["חובה", "Debit", "הוצאה"]));
-        const amountVal = parseAmount(findValue(row, ["סכום", "Amount", "Value"]));
+      for (let i = 0; i < dataRows.length; i++) {
+        const row = dataRows[i];
+        if (!row || row.length === 0) continue;
 
-        let finalAmount = 0;
+        const dateVal = row[dateIdx];
+        const rawDesc = String(row[descIdx] || row[typeIdx] || "");
+        const creditVal = parseAmount(row[creditIdx]);
+        const debitVal = parseAmount(row[debitIdx]);
+
+        if (!dateVal || (!creditVal && !debitVal)) continue;
+        if (rawDesc.includes('משיכת שיק')) continue;
+
+        let amount = 0;
         let type: Transaction['type'] = 'expense';
 
-        // לוגיקת בנק: אם יש ערך ב'זכות' זו הכנסה, אם ב'חובה' זו הוצאה
-        if (Math.abs(creditVal) > 0 || Math.abs(debitVal) > 0) {
-          if (Math.abs(creditVal) > 0) {
-            finalAmount = Math.abs(creditVal);
-            type = 'income';
-          } else {
-            finalAmount = Math.abs(debitVal);
-            type = 'expense';
-          }
-        } else if (Math.abs(amountVal) > 0) {
-          // תמיכה בעמודת סכום אחת (מינוס זה הוצאה)
-          finalAmount = Math.abs(amountVal);
-          type = amountVal < 0 ? 'expense' : 'income';
+        if (creditVal > 0) {
+          amount = creditVal;
+          type = 'income';
+        } else {
+          amount = Math.abs(debitVal);
+          type = 'expense';
         }
 
-        if (finalAmount === 0 || !description) continue;
-        
-        // התעלמות ממשיכת שיקים לפי הדרישה המקורית
-        if (String(description).includes('משיכת שיק')) continue;
+        if (amount === 0) continue;
 
         let category = 'Uncategorized';
         try {
-          if (String(description).length > 2) {
-            const aiResponse = await categorizeBankTransaction({ transactionDescription: String(description) });
+          if (rawDesc.length > 2) {
+            const aiResponse = await categorizeBankTransaction({ transactionDescription: rawDesc });
             category = aiResponse.category;
           }
         } catch (e) {
-          console.error("AI Categorization failed:", e);
+          console.error("AI failed:", e);
         }
 
         processed.push({
           id: `bank-${Date.now()}-${i}`,
-          date: dateVal ? new Date(dateVal).toISOString() : new Date().toISOString(),
-          amount: finalAmount,
-          description: String(description),
-          type: type,
-          category: category as any,
+          date: dateVal instanceof Date ? dateVal.toISOString() : new Date().toISOString(),
+          amount,
+          description: rawDesc,
+          type,
+          category,
           isProjected: false,
           source: 'bank'
         });
       }
 
       if (processed.length === 0) {
-        toast({ variant: "destructive", title: "לא נמצאו תנועות", description: "לא הצלחנו לזהות נתונים תקינים בעמודות תאריך, תיאור, חובה או זכות." });
+        toast({ variant: "destructive", title: "לא יובאו תנועות", description: "בדוק אם הנתונים בפורמט תקין." });
       } else {
         onImport(processed, 'bank');
-        toast({ title: "סנכרון בנק הושלם", description: `עובדו ${processed.length} תנועות מהבנק.` });
+        toast({ title: "סנכרון הושלם", description: `עובדו ${processed.length} תנועות מהבנק.` });
       }
-    } catch (error) {
-      console.error("Bank import error:", error);
-      toast({ variant: "destructive", title: "שגיאה בייבוא", description: "תקלה בעיבוד קובץ הבנק." });
+    } catch (error: any) {
+      toast({ variant: "destructive", title: "שגיאה בייבוא", description: error.message || "תקלה בעיבוד הקובץ." });
     } finally {
       setIsImporting(false);
       if (bankFileInputRef.current) bankFileInputRef.current.value = "";
