@@ -8,9 +8,9 @@
     },
     {
       "id": "ezer-logo",
-      "description": "הלוגו הרשמי של מושב עזר - בתים ירוקים וקשת בענן",
-      "imageUrl": "https://picsum.photos/seed/ezer-official-logo/400/400",
-      "imageHint": "village logo houses green rainbow"
+      "description": "לוגו מושב עזר: בתים צבעוניים תחת קשת בענן עם הכיתוב מרכז כפרי עזר",
+      "imageUrl": "https://picsum.photos/seed/ezer-logo-rainbow/400/400",
+      "imageHint": "village rainbow logo"
     },
     {
       "id": "news-security",
