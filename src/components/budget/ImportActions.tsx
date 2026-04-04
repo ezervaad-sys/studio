@@ -33,7 +33,7 @@ export function ImportActions({ onImport }: ImportActionsProps) {
     if (typeof val === 'number') return val;
     
     let str = String(val).trim();
-    if (!str || str === "0" || str === "-") return 0;
+    if (!str || str === "0" || str === "-" || str === "0.00") return 0;
 
     const isNegative = str.includes('(') || str.includes('-');
     
@@ -46,13 +46,13 @@ export function ImportActions({ onImport }: ImportActionsProps) {
       const lastDot = cleaned.lastIndexOf('.');
       if (lastComma > lastDot) {
         // פורמט אמריקאי: 1,000.50 -> ניקוי פסיק
-        cleaned = cleaned.replace(/\./g, '').replace(',', '.');
+        cleaned = cleaned.replace(/,/g, '');
       } else {
         // פורמט אירופאי: 1.000,50 -> ניקוי נקודה והפיכת פסיק לנקודה
-        cleaned = cleaned.replace(/,/g, '');
+        cleaned = cleaned.replace(/\./g, '').replace(',', '.');
       }
     } else if (cleaned.includes(',')) {
-      // אם יש רק פסיק, נבדוק אם הוא משמש כנקודה עשרונית (נפוץ בבנקים מסוימים)
+      // אם יש רק פסיק, נבדוק אם הוא משמש כנקודה עשרונית
       const parts = cleaned.split(',');
       if (parts[1] && parts[1].length <= 2) {
         cleaned = cleaned.replace(',', '.');
@@ -148,13 +148,14 @@ export function ImportActions({ onImport }: ImportActionsProps) {
     setIsImporting(true);
     try {
       const rawRows = await processFileRaw(file);
+      // מילות מפתח לזיהוי כותרות
       const targetKeywords = ["תאריך", "תיאור", "חובה", "זכות"];
-      const ignoreKeywords = ["יתרת פתיחה", "יתרה קודמת", "סיכום", "יתרה ליום", "יתרה מצטברת", "עברה מיתרה"];
+      // מילות מפתח לסינון שורות לא רלוונטיות
+      const ignoreKeywords = ["יתרת פתיחה", "יתרה קודמת", "סיכום", "יתרה ליום", "יתרה מצטברת", "עברה מיתרה", "משיכת שיק"];
       
       let headerRowIndex = -1;
       
-      // חיפוש שורת הכותרות ב-50 השורות הראשונות
-      for (let i = 0; i < Math.min(rawRows.length, 50); i++) {
+      for (let i = 0; i < Math.min(rawRows.length, 100); i++) {
         const row = (rawRows[i] || []).map(c => String(c || "").trim());
         const matchCount = targetKeywords.filter(k => row.some(cell => cell === k || cell.includes(k))).length;
         if (matchCount >= 3) {
@@ -168,14 +169,13 @@ export function ImportActions({ onImport }: ImportActionsProps) {
       }
 
       const headers = rawRows[headerRowIndex].map(h => String(h || "").trim());
-      const findCol = (keys: string[]) => headers.findIndex(h => keys.some(k => h === k || (h.includes(k) && h.length < k.length + 5)));
-
-      const dateIdx = findCol(["תאריך"]);
-      const descIdx = findCol(["תיאור"]);
-      const typeIdx = findCol(["סוג פעולה"]);
-      const debitIdx = findCol(["חובה"]);
-      const creditIdx = findCol(["זכות"]);
-      const balanceIdx = findCol(["יתרה"]);
+      // זיהוי אינדקסים מדויקים
+      const dateIdx = headers.findIndex(h => h === "תאריך");
+      const descIdx = headers.findIndex(h => h === "תיאור");
+      const typeIdx = headers.findIndex(h => h === "סוג פעולה");
+      const debitIdx = headers.findIndex(h => h === "חובה");
+      const creditIdx = headers.findIndex(h => h === "זכות");
+      const balanceIdx = headers.findIndex(h => h === "יתרה");
 
       const processed: Transaction[] = [];
       const dataRows = rawRows.slice(headerRowIndex + 1);
@@ -189,38 +189,28 @@ export function ImportActions({ onImport }: ImportActionsProps) {
         const mainDesc = descIdx !== -1 ? String(row[descIdx] || "").trim() : "";
         const rawDesc = [actionType, mainDesc].filter(Boolean).join(" - ");
         
-        // בדיקת מילות מפתח להתעלמות (יתרת פתיחה וכו')
-        const shouldIgnore = ignoreKeywords.some(keyword => rawDesc.includes(keyword));
-        if (shouldIgnore) continue;
+        // 1. סינון לפי מילות מפתח בתיאור (יתרת פתיחה וכו')
+        if (ignoreKeywords.some(keyword => rawDesc.includes(keyword))) continue;
 
         const creditVal = Math.abs(parseAmount(row[creditIdx]));
         const debitVal = Math.abs(parseAmount(row[debitIdx]));
-        const balanceVal = Math.abs(parseAmount(row[balanceIdx]));
+        const balanceVal = balanceIdx !== -1 ? Math.abs(parseAmount(row[balanceIdx])) : null;
 
-        // בדיקת תאריך וקיום סכום
-        if (!dateVal || (creditVal === 0 && debitVal === 0)) continue;
-
-        // התעלמות משורות משיכת שיק לפי דרישה
-        if (rawDesc.includes('משיכת שיק')) continue;
-
+        // 2. בדיקה קריטית: אם אין ערך בחובה או בזכות - דלג
+        if (creditVal === 0 && debitVal === 0) continue;
+        
+        // 3. הגנה מפני יתרה: אם הסכום זהה ליתרה (והיתרה אינה 0), זהו סימן מחשיד
+        // אך אנחנו נסמוך בעיקר על כך שלקחנו רק מעמודות חובה/זכות.
+        
         let amount = 0;
         let type: Transaction['type'] = 'expense';
 
-        // לוגיקה מחמירה: לוקחים סכום רק אם הוא מופיע בחובה או זכות, ומוודאים שהוא לא פשוט היתרה המצטברת
-        // ברוב הבנקים, בשורת יתרת פתיחה, החובה והזכות יהיו 0 (או ריקים) והיתרה תהיה מלאה.
-        if (creditVal !== 0 && (balanceIdx === -1 || creditVal !== balanceVal)) {
+        if (creditVal > 0) {
           amount = creditVal;
           type = 'income';
-        } else if (debitVal !== 0 && (balanceIdx === -1 || debitVal !== balanceVal)) {
+        } else if (debitVal > 0) {
           amount = debitVal;
           type = 'expense';
-        }
-
-        // מקרה קצה: אם היתרה היא 0 והסכום הוא גם 0, או שהפעולה עצמה יצרה יתרה ששווה לסכום (נדיר)
-        // אנחנו מאפשרים את זה רק אם התיאור לא מכיל מילות "יתרה"
-        if (amount === 0 && !rawDesc.includes("יתרה")) {
-           if (creditVal > 0) { amount = creditVal; type = 'income'; }
-           else if (debitVal > 0) { amount = debitVal; type = 'expense'; }
         }
 
         if (amount === 0) continue;
