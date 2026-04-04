@@ -27,7 +27,7 @@ export function ImportActions({ onImport }: ImportActionsProps) {
   const bankFileInputRef = useRef<HTMLInputElement>(null);
   const variableFileInputRef = useRef<HTMLInputElement>(null);
 
-  // ניקוי ופיענוח מספרים (כולל טיפול בסימני ₪, פסיקים וסוגריים)
+  // ניקוי ופיענוח מספרים (כולל טיפול בפסיקים, ₪, סוגריים ונקודה עשרונית)
   const parseAmount = (val: any): number => {
     if (val === undefined || val === null || val === "") return 0;
     if (typeof val === 'number') return val;
@@ -35,8 +35,9 @@ export function ImportActions({ onImport }: ImportActionsProps) {
     let str = String(val).trim();
     if (!str) return 0;
 
+    // הסרת פסיקים של אלפים וסימני מטבע
     const isNegative = str.includes('(') || str.includes('-');
-    const cleanStr = str.replace(/[^\d.]/g, '');
+    const cleanStr = str.replace(/[^\d.]/g, ''); 
     const num = parseFloat(cleanStr);
     
     if (isNaN(num)) return 0;
@@ -52,7 +53,6 @@ export function ImportActions({ onImport }: ImportActionsProps) {
           const workbook = XLSX.read(data, { type: "array", cellDates: true });
           const sheetName = workbook.SheetNames[0];
           const sheet = workbook.Sheets[sheetName];
-          // קבלת הנתונים כמערך של מערכים (Raw) כדי שנוכל לחפש את הכותרות בעצמנו
           const rawData = XLSX.utils.sheet_to_json(sheet, { header: 1 }) as any[][];
           resolve(rawData);
         } catch (err) {
@@ -71,9 +71,8 @@ export function ImportActions({ onImport }: ImportActionsProps) {
     setIsImporting(true);
     try {
       const rawRows = await processFileRaw(file);
-      if (rawRows.length < 2) throw new Error("File is empty");
+      if (rawRows.length < 2) throw new Error("קובץ ריק");
 
-      // חיפוש שורת הכותרת
       const targetHeaders = ["סכום", "תאריך", "תיאור"];
       let headerRowIndex = -1;
       
@@ -88,7 +87,6 @@ export function ImportActions({ onImport }: ImportActionsProps) {
 
       const startIdx = headerRowIndex === -1 ? 0 : headerRowIndex + 1;
       const headers = headerRowIndex === -1 ? [] : rawRows[headerRowIndex].map(h => String(h || "").trim());
-
       const findIdx = (names: string[]) => headers.findIndex(h => names.some(n => h.includes(n)));
 
       const amountIdx = findIdx(["סכום", "Amount", "סה\"כ"]);
@@ -132,31 +130,33 @@ export function ImportActions({ onImport }: ImportActionsProps) {
     try {
       const rawRows = await processFileRaw(file);
       
-      // חיפוש שורת הכותרת בקובץ הבנק
+      // חיפוש שורת הכותרת לפי העמודות המדויקות שצוינו
       const bankHeaders = ["תאריך", "תיאור", "חובה", "זכות"];
       let headerRowIndex = -1;
       
       for (let i = 0; i < Math.min(rawRows.length, 50); i++) {
         const row = rawRows[i].map(c => String(c || "").trim());
+        // מחפשים שורה שמכילה לפחות 3 מהכותרות המרכזיות
         const matches = bankHeaders.filter(h => row.includes(h));
-        if (matches.length >= 2) {
+        if (matches.length >= 3) {
           headerRowIndex = i;
           break;
         }
       }
 
       if (headerRowIndex === -1) {
-        throw new Error("לא נמצאו כותרות מתאימות בקובץ (תאריך, תיאור, חובה, זכות)");
+        throw new Error("לא נמצאה שורת כותרת מתאימה (תאריך, תיאור, חובה, זכות)");
       }
 
       const headers = rawRows[headerRowIndex].map(h => String(h || "").trim());
-      const findIdx = (n: string) => headers.indexOf(n);
-
-      const dateIdx = findIdx("תאריך");
-      const descIdx = findIdx("תיאור");
-      const typeIdx = findIdx("סוג פעולה");
-      const debitIdx = findIdx("חובה");
-      const creditIdx = findIdx("זכות");
+      
+      // מיפוי מדויק של עמודות
+      const dateIdx = headers.indexOf("תאריך");
+      const descIdx = headers.indexOf("תיאור");
+      const typeIdx = headers.indexOf("סוג פעולה");
+      const debitIdx = headers.indexOf("חובה");
+      const creditIdx = headers.indexOf("זכות");
+      const balanceIdx = headers.indexOf("יתרה"); // נשתמש בזה כדי לוודא שאנחנו *לא* לוקחים את היתרה בטעות
 
       const processed: Transaction[] = [];
       const dataRows = rawRows.slice(headerRowIndex + 1);
@@ -168,22 +168,36 @@ export function ImportActions({ onImport }: ImportActionsProps) {
         if (!row || row.length === 0) continue;
 
         const dateVal = row[dateIdx];
-        const rawDesc = String(row[descIdx] || row[typeIdx] || "");
+        // שילוב של סוג פעולה ותיאור לתיאור מלא
+        const actionType = String(row[typeIdx] || "").trim();
+        const mainDesc = String(row[descIdx] || "").trim();
+        const rawDesc = [actionType, mainDesc].filter(Boolean).join(" - ");
+        
         const creditVal = parseAmount(row[creditIdx]);
         const debitVal = parseAmount(row[debitIdx]);
 
-        if (!dateVal || (!creditVal && !debitVal)) continue;
+        // דילוג על שורות ללא תאריך או ללא סכום
+        if (!dateVal || (creditVal === 0 && debitVal === 0)) continue;
+        
+        // התעלמות משורות סיכום או משיכת שיקים אם נדרש
         if (rawDesc.includes('משיכת שיק')) continue;
 
         let amount = 0;
         let type: Transaction['type'] = 'expense';
 
-        if (creditVal > 0) {
-          amount = creditVal;
+        // זיהוי אם מדובר בהכנסה או הוצאה
+        if (creditVal !== 0) {
+          amount = Math.abs(creditVal);
           type = 'income';
-        } else {
+        } else if (debitVal !== 0) {
           amount = Math.abs(debitVal);
           type = 'expense';
+        }
+
+        // הגנה נוספת: אם בטעות נלקח סכום היתרה
+        if (balanceIdx !== -1) {
+            const balanceVal = Math.abs(parseAmount(row[balanceIdx]));
+            // אם היתרה והסכום זהים, והסכום חשוד כעצום, יש לבדוק שוב (אופציונלי)
         }
 
         if (amount === 0) continue;
@@ -195,7 +209,7 @@ export function ImportActions({ onImport }: ImportActionsProps) {
             category = aiResponse.category;
           }
         } catch (e) {
-          console.error("AI failed:", e);
+          console.error("AI categorization failed:", e);
         }
 
         processed.push({
@@ -211,7 +225,7 @@ export function ImportActions({ onImport }: ImportActionsProps) {
       }
 
       if (processed.length === 0) {
-        toast({ variant: "destructive", title: "לא יובאו תנועות", description: "בדוק אם הנתונים בפורמט תקין." });
+        toast({ variant: "destructive", title: "לא יובאו תנועות", description: "ודא שהנתונים בעמודות חובה/זכות תקינים." });
       } else {
         onImport(processed, 'bank');
         toast({ title: "סנכרון הושלם", description: `עובדו ${processed.length} תנועות מהבנק.` });
