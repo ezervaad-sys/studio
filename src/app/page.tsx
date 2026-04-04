@@ -1,14 +1,13 @@
 
 "use client";
 
-import { useState, useEffect } from "react";
+import { useMemo } from "react";
 import { Transaction, Announcement } from "@/lib/types";
 import { generateProjectedIncomes } from "@/lib/finance-utils";
 import { FinancialOverview } from "@/components/budget/FinancialOverview";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { 
   Megaphone, 
-  AlertCircle, 
   ChevronLeft, 
   ShieldAlert, 
   Construction, 
@@ -18,55 +17,39 @@ import {
   Droplets, 
   Zap, 
   Trash2,
-  Bell
+  Bell,
+  Loader2
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
+import { useCollection, useFirestore, useMemoFirebase } from "@/firebase";
+import { collection, query, orderBy, limit } from "firebase/firestore";
 
 export default function DashboardPage() {
-  const [transactions, setTransactions] = useState<Transaction[]>([]);
-  const [announcements, setAnnouncements] = useState<Announcement[]>([]);
+  const db = useFirestore();
 
-  useEffect(() => {
-    // Initial data load
-    const projections = generateProjectedIncomes(new Date().getFullYear());
-    setTransactions(projections);
-
-    // Mock Announcements
-    setAnnouncements([
-      {
-        id: '1',
-        title: 'הודעה חשובה בנושא הביטחון',
-        content: 'חל שינוי בשעות השמירה בשער היישוב החל מיום ראשון הקרוב. נא להתעדכן...',
-        date: '2024-03-15',
-        urgent: true,
-        category: 'Security'
-      },
-      {
-        id: '2',
-        title: 'איסוף גזם - עדכון תקופתי',
-        content: 'איסוף הגזם יתבצע בימי שלישי בלבד. נא לא להוציא גזם לאחר יום זה.',
-        date: '2024-03-12',
-        urgent: false,
-        category: 'Infrastructure'
-      },
-      {
-        id: '3',
-        title: 'הפסקת מים יזומה',
-        content: 'עקב פיצוץ בצינור הראשי, תהיה הפסקת מים בין השעות 14:00 ל-16:00.',
-        date: '2024-03-10',
-        urgent: false,
-        category: 'Infrastructure'
-      }
-    ]);
+  // Budget data
+  const transactions = useMemo(() => {
+    return generateProjectedIncomes(new Date().getFullYear());
   }, []);
+
+  // Firestore Announcements Subscription
+  const announcementsQuery = useMemoFirebase(() => {
+    if (!db) return null;
+    return query(
+      collection(db, "bulletin_board_posts"), 
+      orderBy("postDate", "desc"),
+      limit(5)
+    );
+  }, [db]);
+
+  const { data: announcements, isLoading } = useCollection<Announcement>(announcementsQuery);
 
   const getCategoryIcon = (item: Announcement) => {
     const title = item.title.toLowerCase();
     const content = item.content.toLowerCase();
     
-    // מנגנון זיהוי אייקון לפי מילות מפתח
     if (title.includes('גזם') || title.includes('גינון') || content.includes('גזם')) return <Sprout className="h-4 w-4" />;
     if (title.includes('מים') || content.includes('מים')) return <Droplets className="h-4 w-4" />;
     if (title.includes('חשמל') || content.includes('חשמל')) return <Zap className="h-4 w-4" />;
@@ -112,37 +95,47 @@ export default function DashboardPage() {
             </Button>
           </CardHeader>
           <CardContent className="space-y-4">
-            {announcements.map((item) => (
-              <div 
-                key={item.id} 
-                className={cn(
-                  "p-4 rounded-lg border-r-4 transition-all relative group overflow-hidden",
-                  item.urgent ? "bg-red-50 border-expense" : "bg-muted/30 border-primary/40 hover:bg-muted/50"
-                )}
-              >
-                <div className="flex justify-between items-start mb-2">
-                  <div className="flex items-center gap-2">
-                    <span className={cn("p-1.5 rounded-md", getCategoryColor(item.category))}>
-                      {getCategoryIcon(item)}
-                    </span>
-                    <h3 className="font-bold text-sm">{item.title}</h3>
-                  </div>
-                  {item.urgent && (
-                    <div className="flex items-center gap-1 text-expense animate-pulse">
-                      <Bell className="h-3.5 w-3.5" />
-                      <span className="text-[10px] font-bold">דחוף</span>
-                    </div>
-                  )}
-                </div>
-                <p className="text-xs text-muted-foreground line-clamp-2 pr-8">{item.content}</p>
-                <div className="flex items-center justify-between mt-3">
-                  <span className="text-[10px] text-muted-foreground">{item.date}</span>
-                  <Link href="/bulletin" className="text-[10px] text-primary font-bold hover:underline opacity-0 group-hover:opacity-100 transition-opacity">
-                    קרא עוד
-                  </Link>
-                </div>
+            {isLoading ? (
+              <div className="flex justify-center py-8">
+                <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
               </div>
-            ))}
+            ) : !announcements || announcements.length === 0 ? (
+              <p className="text-center py-8 text-muted-foreground text-sm">אין עדכונים חדשים להצגה.</p>
+            ) : (
+              announcements.map((item) => (
+                <div 
+                  key={item.id} 
+                  className={cn(
+                    "p-4 rounded-lg border-r-4 transition-all relative group overflow-hidden",
+                    item.urgent ? "bg-red-50 border-expense" : "bg-muted/30 border-primary/40 hover:bg-muted/50"
+                  )}
+                >
+                  <div className="flex justify-between items-start mb-2">
+                    <div className="flex items-center gap-2">
+                      <span className={cn("p-1.5 rounded-md", getCategoryColor(item.category))}>
+                        {getCategoryIcon(item)}
+                      </span>
+                      <h3 className="font-bold text-sm">{item.title}</h3>
+                    </div>
+                    {item.urgent && (
+                      <div className="flex items-center gap-1 text-expense animate-pulse">
+                        <Bell className="h-3.5 w-3.5" />
+                        <span className="text-[10px] font-bold">דחוף</span>
+                      </div>
+                    )}
+                  </div>
+                  <p className="text-xs text-muted-foreground line-clamp-2 pr-8">{item.content}</p>
+                  <div className="flex items-center justify-between mt-3">
+                    <span className="text-[10px] text-muted-foreground">
+                      {new Date(item.postDate || '').toLocaleDateString('he-IL')}
+                    </span>
+                    <Link href="/bulletin" className="text-[10px] text-primary font-bold hover:underline opacity-0 group-hover:opacity-100 transition-opacity">
+                      קרא עוד
+                    </Link>
+                  </div>
+                </div>
+              ))
+            )}
           </CardContent>
         </Card>
 

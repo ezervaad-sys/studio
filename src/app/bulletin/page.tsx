@@ -19,79 +19,64 @@ import {
   Sprout,
   Droplets,
   Zap,
-  Trash2
+  Trash2,
+  Loader2
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import Image from "next/image";
-
-const mockAnnouncements: (Announcement & { imageUrl: string })[] = [
-  {
-    id: '1',
-    title: 'ערב קהילתי בנושא תכנון עתידי',
-    content: 'תושבים יקרים, אנו מזמינים אתכם לערב פתוח שבו נציג את תוכנית הפיתוח של השטחים הירוקים ביישוב. הנוכחות חשובה!',
-    date: '2024-03-25',
-    urgent: false,
-    category: 'Event',
-    imageUrl: 'https://picsum.photos/seed/event1/600/400'
-  },
-  {
-    id: '2',
-    title: 'הפסקת מים יזומה - רחוב האורן',
-    content: 'עקב עבודות תשתית דחופות, תתבצע הפסקת מים ברחוב האורן ביום שני הקרוב בין השעות 08:00 ל-12:00.',
-    date: '2024-03-18',
-    urgent: true,
-    category: 'Infrastructure',
-    imageUrl: 'https://picsum.photos/seed/water1/600/400'
-  },
-  {
-    id: '5',
-    title: 'איסוף גזם ופסולת גינון',
-    content: 'תושבים יקרים, איסוף הגזם השבועי יתקיים ביום שלישי. נא להוציא את הגזם בערב שלפני בתוך שקים או בערימות מסודרות.',
-    date: '2024-03-20',
-    urgent: false,
-    category: 'Infrastructure',
-    imageUrl: 'https://picsum.photos/seed/garden1/600/400'
-  },
-  {
-    id: '3',
-    title: 'הנחיות ביטחון חדשות',
-    content: 'לאור המצב, צוות הביטחון מרענן את ההנחיות. אנא וודאו כי כל האורחים נרשמים מראש במוקד.',
-    date: '2024-03-15',
-    urgent: true,
-    category: 'Security',
-    imageUrl: 'https://picsum.photos/seed/sec1/600/400'
-  },
-  {
-    id: '4',
-    title: 'רישום לחוגי הקיץ',
-    content: 'הרישום לחוגי הקיץ לילדים נפתח! פרטים נוספים באתר המתנ"ס ובמזכירות.',
-    date: '2024-03-10',
-    urgent: false,
-    category: 'General',
-    imageUrl: 'https://picsum.photos/seed/gen1/600/400'
-  }
-];
+import { 
+  useCollection, 
+  useFirestore, 
+  useMemoFirebase,
+  addDocumentNonBlocking,
+  deleteDocumentNonBlocking
+} from "@/firebase";
+import { collection, doc, query, orderBy } from "firebase/firestore";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useToast } from "@/hooks/use-toast";
 
 export default function BulletinBoardPage() {
+  const { toast } = useToast();
+  const db = useFirestore();
   const [searchTerm, setSearchTerm] = useState("");
   const [activeCategory, setActiveCategory] = useState("All");
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+
+  // Firestore Subscription
+  const announcementsQuery = useMemoFirebase(() => {
+    if (!db) return null;
+    return query(collection(db, "bulletin_board_posts"), orderBy("postDate", "desc"));
+  }, [db]);
+
+  const { data: announcements, isLoading } = useCollection<Announcement>(announcementsQuery);
 
   const filteredItems = useMemo(() => {
-    return mockAnnouncements.filter(item => {
+    if (!announcements) return [];
+    return announcements.filter(item => {
       const matchesSearch = item.title.includes(searchTerm) || item.content.includes(searchTerm);
       const matchesCategory = activeCategory === "All" || item.category === activeCategory;
       return matchesSearch && matchesCategory;
     });
-  }, [searchTerm, activeCategory]);
+  }, [searchTerm, activeCategory, announcements]);
 
   const getCategoryIcon = (item: Announcement) => {
     const title = item.title.toLowerCase();
     const content = item.content.toLowerCase();
     
-    // מנגנון זיהוי אייקון לפי מילות מפתח
     if (title.includes('גזם') || title.includes('גינון') || content.includes('גזם')) return <Sprout className="h-4 w-4" />;
     if (title.includes('מים') || content.includes('מים')) return <Droplets className="h-4 w-4" />;
     if (title.includes('חשמל') || content.includes('חשמל')) return <Zap className="h-4 w-4" />;
@@ -124,6 +109,41 @@ export default function BulletinBoardPage() {
     }
   };
 
+  const handleAddAnnouncement = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const formData = new FormData(e.currentTarget);
+    
+    const newPost = {
+      title: formData.get("title") as string,
+      content: formData.get("content") as string,
+      category: formData.get("category") as any,
+      urgent: formData.get("urgent") === "true",
+      postDate: new Date().toISOString(),
+      status: "Published",
+      authorId: "admin-user", // In a real app, this would be the current user's ID
+      isPinned: false
+    };
+
+    if (db) {
+      addDocumentNonBlocking(collection(db, "bulletin_board_posts"), newPost);
+      setIsDialogOpen(false);
+      toast({
+        title: "הודעה פורסמה",
+        description: "ההודעה התווספה ללוח המודעות בהצלחה.",
+      });
+    }
+  };
+
+  const handleDelete = (id: string) => {
+    if (db) {
+      deleteDocumentNonBlocking(doc(db, "bulletin_board_posts", id));
+      toast({
+        title: "הודעה נמחקה",
+        description: "ההודעה הוסרה מלוח המודעות.",
+      });
+    }
+  };
+
   return (
     <div className="flex flex-col gap-6" dir="rtl">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -134,10 +154,66 @@ export default function BulletinBoardPage() {
           </h1>
           <p className="text-muted-foreground">כל העדכונים וההודעות הרשמיות של ועד היישוב לתושבים.</p>
         </div>
-        <Button className="bg-accent hover:bg-accent/90 text-white w-fit">
-          <Plus className="ml-2 h-4 w-4" />
-          הוסף מודעה (מנהל)
-        </Button>
+
+        <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+          <DialogTrigger asChild>
+            <Button className="bg-accent hover:bg-accent/90 text-white w-fit">
+              <Plus className="ml-2 h-4 w-4" />
+              הוסף מודעה חדשה
+            </Button>
+          </DialogTrigger>
+          <DialogContent className="sm:max-w-[425px]" dir="rtl">
+            <form onSubmit={handleAddAnnouncement}>
+              <DialogHeader>
+                <DialogTitle>פרסום מודעה חדשה</DialogTitle>
+                <DialogDescription>
+                  מלא את פרטי ההודעה שתוצג לכל תושבי היישוב.
+                </DialogDescription>
+              </DialogHeader>
+              <div className="grid gap-4 py-4">
+                <div className="grid gap-2">
+                  <Label htmlFor="title">כותרת המודעה</Label>
+                  <Input id="title" name="title" placeholder="למשל: עדכון בנושא איסוף גזם" required />
+                </div>
+                <div className="grid gap-2">
+                  <Label htmlFor="content">תוכן ההודעה</Label>
+                  <Textarea id="content" name="content" placeholder="פרט כאן את תוכן המודעה..." required />
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="grid gap-2">
+                    <Label htmlFor="category">קטגוריה</Label>
+                    <Select name="category" defaultValue="General">
+                      <SelectTrigger>
+                        <SelectValue placeholder="בחר קטגוריה" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="General">כללי</SelectItem>
+                        <SelectItem value="Security">ביטחון</SelectItem>
+                        <SelectItem value="Infrastructure">תשתית</SelectItem>
+                        <SelectItem value="Event">אירוע</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="grid gap-2">
+                    <Label htmlFor="urgent">דחיפות</Label>
+                    <Select name="urgent" defaultValue="false">
+                      <SelectTrigger>
+                        <SelectValue placeholder="בחר דחיפות" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="false">רגיל</SelectItem>
+                        <SelectItem value="true">דחוף 🔥</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+              </div>
+              <DialogFooter>
+                <Button type="submit" className="w-full bg-primary">פרסם הודעה</Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
       </div>
 
       <div className="flex flex-col md:flex-row gap-4 items-center">
@@ -170,7 +246,12 @@ export default function BulletinBoardPage() {
         </Tabs>
       </div>
 
-      {filteredItems.length === 0 ? (
+      {isLoading ? (
+        <div className="flex flex-col items-center justify-center py-20 gap-4">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+          <p className="text-muted-foreground">טוען הודעות מ-Firestore...</p>
+        </div>
+      ) : filteredItems.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-20 text-muted-foreground gap-4">
           <Info className="h-12 w-12 opacity-20" />
           <p className="text-lg">לא נמצאו מודעות העונות על החיפוש שלך.</p>
@@ -192,9 +273,23 @@ export default function BulletinBoardPage() {
                 </div>
               )}
               
+              <div className="absolute top-4 right-4 z-20 opacity-0 group-hover:opacity-100 transition-opacity">
+                <Button 
+                  variant="destructive" 
+                  size="icon" 
+                  className="h-8 w-8 rounded-full shadow-lg"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleDelete(item.id);
+                  }}
+                >
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </div>
+              
               <div className="relative h-48 w-full overflow-hidden">
                 <Image 
-                  src={item.imageUrl} 
+                  src={`https://picsum.photos/seed/${item.id}/600/400`} 
                   alt={item.title}
                   fill
                   className="object-cover transition-transform group-hover:scale-110"
@@ -215,7 +310,7 @@ export default function BulletinBoardPage() {
                 <div className="flex justify-between items-center mb-2">
                   <span className="text-[10px] text-muted-foreground font-medium flex items-center gap-1">
                     <Calendar className="h-3 w-3" />
-                    {item.date}
+                    {new Date(item.postDate || '').toLocaleDateString('he-IL')}
                   </span>
                 </div>
                 <CardTitle className="text-lg font-bold leading-tight group-hover:text-primary transition-colors flex items-start gap-2">
