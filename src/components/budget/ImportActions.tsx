@@ -27,28 +27,32 @@ export function ImportActions({ onImport }: ImportActionsProps) {
   const bankFileInputRef = useRef<HTMLInputElement>(null);
   const variableFileInputRef = useRef<HTMLInputElement>(null);
 
-  // פונקציית עזר למציאת ערך לפי תבנית גמישה מאוד של שם עמודה
+  // פונקציה גמישה למציאת ערך לפי תבניות של שמות עמודות
   const findValue = (row: any, patterns: string[]): any => {
     const keys = Object.keys(row);
-    // ניקוי רווחים ותווים נסתרים משמות העמודות בקובץ
     const cleanKeys = keys.map(k => ({ original: k, clean: String(k).trim().toLowerCase() }));
     
     for (const pattern of patterns) {
-      const lowerPattern = pattern.toLowerCase();
-      const found = cleanKeys.find(k => k.clean.includes(lowerPattern) || lowerPattern.includes(k.clean));
+      const lowerPattern = pattern.trim().toLowerCase();
+      // חיפוש התאמה מדויקת
+      let found = cleanKeys.find(k => k.clean === lowerPattern);
+      if (!found) {
+        // חיפוש התאמה חלקית (מכיל את המילה)
+        found = cleanKeys.find(k => k.clean.includes(lowerPattern) || lowerPattern.includes(k.clean));
+      }
       if (found) return row[found.original];
     }
     return null;
   };
 
-  // ניקוי סכום מתווים שאינם מספרים (פסיקים, סימן שקל, סוגריים וכו')
+  // ניקוי ופיענוח מספרים (כולל טיפול בסימני ₪, פסיקים וסוגריים)
   const parseAmount = (val: any): number => {
     if (val === undefined || val === null || val === "") return 0;
-    // אם זה כבר מספר
     if (typeof val === 'number') return val;
     
-    let str = String(val);
-    // טיפול בפורמט של סוגריים כמספר שלילי (1,000-)
+    let str = String(val).trim();
+    if (!str) return 0;
+
     const isNegative = str.includes('(') || str.includes('-');
     const cleanStr = str.replace(/[^\d.]/g, '');
     const num = parseFloat(cleanStr);
@@ -66,9 +70,8 @@ export function ImportActions({ onImport }: ImportActionsProps) {
           const workbook = XLSX.read(data, { type: "array" });
           const sheetName = workbook.SheetNames[0];
           const sheet = workbook.Sheets[sheetName];
-          // raw: false עוזר לקבל ערכים מפורמטים (כמו תאריכים כפי שהם נראים)
+          // defval: "" מבטיח שנקבל ערך ריק ולא undefined על תאים ריקים
           const json = XLSX.utils.sheet_to_json(sheet, { defval: "" });
-          console.log("File Keys Found:", json.length > 0 ? Object.keys(json[0]) : "No keys");
           resolve(json);
         } catch (err) {
           reject(err);
@@ -89,8 +92,8 @@ export function ImportActions({ onImport }: ImportActionsProps) {
       
       const mapped: Transaction[] = data.map((row: any, index) => {
         const amountVal = findValue(row, ["סכום", "Amount", "סה\"כ", "Value", "חובה", "Debit", "תשלום"]);
-        const dateVal = findValue(row, ["תאריך", "Date", "יום", "זמן"]);
-        const descVal = findValue(row, ["תיאור", "Description", "פרטים", "Details", "ספק", "מוטב", "פעולה", "עבור"]);
+        const dateVal = findValue(row, ["תאריך", "Date", "יום", "תאריך ערך"]);
+        const descVal = findValue(row, ["תיאור", "Description", "פרטים", "ספק", "מוטב", "פעולה", "סוג פעולה"]);
         
         const amount = Math.abs(parseAmount(amountVal));
         if (amount === 0) return null;
@@ -137,16 +140,18 @@ export function ImportActions({ onImport }: ImportActionsProps) {
       for (let i = 0; i < data.length; i++) {
         const row = data[i];
         
-        const description = findValue(row, ["תיאור", "Description", "פרטים", "Details", "פעולה", "שם פעולה", "אסמכתא"]);
-        const dateVal = findValue(row, ["תאריך", "Date", "יום", "תאריך ערך", "תאריך פעולה"]);
+        // התאמה מדויקת לעמודות שציינת: תאריך, סוג פעולה, אסמכתא, תיאור, חובה, זכות, תאריך ערך
+        const description = findValue(row, ["תיאור", "Description", "סוג פעולה", "פרטים", "פעולה"]);
+        const dateVal = findValue(row, ["תאריך", "Date", "יום", "תאריך ערך"]);
         
-        const creditVal = parseAmount(findValue(row, ["זכות", "Credit", "הכנסה", "Credit Amount"]));
-        const debitVal = parseAmount(findValue(row, ["חובה", "Debit", "הוצאה", "Debit Amount"]));
-        const amountVal = parseAmount(findValue(row, ["סכום", "Amount", "Value", "סהכ", "סכום פעולה"]));
+        const creditVal = parseAmount(findValue(row, ["זכות", "Credit", "הכנסה"]));
+        const debitVal = parseAmount(findValue(row, ["חובה", "Debit", "הוצאה"]));
+        const amountVal = parseAmount(findValue(row, ["סכום", "Amount", "Value"]));
 
         let finalAmount = 0;
         let type: Transaction['type'] = 'expense';
 
+        // לוגיקת בנק: אם יש ערך ב'זכות' זו הכנסה, אם ב'חובה' זו הוצאה
         if (Math.abs(creditVal) > 0 || Math.abs(debitVal) > 0) {
           if (Math.abs(creditVal) > 0) {
             finalAmount = Math.abs(creditVal);
@@ -155,12 +160,15 @@ export function ImportActions({ onImport }: ImportActionsProps) {
             finalAmount = Math.abs(debitVal);
             type = 'expense';
           }
-        } else {
-          finalAmount = amountVal;
+        } else if (Math.abs(amountVal) > 0) {
+          // תמיכה בעמודת סכום אחת (מינוס זה הוצאה)
+          finalAmount = Math.abs(amountVal);
           type = amountVal < 0 ? 'expense' : 'income';
         }
 
         if (finalAmount === 0 || !description) continue;
+        
+        // התעלמות ממשיכת שיקים לפי הדרישה המקורית
         if (String(description).includes('משיכת שיק')) continue;
 
         let category = 'Uncategorized';
@@ -176,7 +184,7 @@ export function ImportActions({ onImport }: ImportActionsProps) {
         processed.push({
           id: `bank-${Date.now()}-${i}`,
           date: dateVal ? new Date(dateVal).toISOString() : new Date().toISOString(),
-          amount: Math.abs(finalAmount),
+          amount: finalAmount,
           description: String(description),
           type: type,
           category: category as any,
@@ -186,7 +194,7 @@ export function ImportActions({ onImport }: ImportActionsProps) {
       }
 
       if (processed.length === 0) {
-        toast({ variant: "destructive", title: "לא נמצאו תנועות", description: "לא הצלחנו לזהות עמודות סכום או תיאור בקובץ הבנק." });
+        toast({ variant: "destructive", title: "לא נמצאו תנועות", description: "לא הצלחנו לזהות נתונים תקינים בעמודות תאריך, תיאור, חובה או זכות." });
       } else {
         onImport(processed, 'bank');
         toast({ title: "סנכרון בנק הושלם", description: `עובדו ${processed.length} תנועות מהבנק.` });
