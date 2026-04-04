@@ -28,7 +28,6 @@ export function ImportActions({ onImport }: ImportActionsProps) {
   const bankFileInputRef = useRef<HTMLInputElement>(null);
   const variableFileInputRef = useRef<HTMLInputElement>(null);
 
-  // פונקציה חסינה לפיענוח מספרים כולל פורמטים ישראליים/אירופאים
   const parseAmount = (val: any): number => {
     if (val === undefined || val === null || val === "") return 0;
     if (typeof val === 'number') return val;
@@ -38,17 +37,43 @@ export function ImportActions({ onImport }: ImportActionsProps) {
 
     const isNegative = str.includes('(') || str.includes('-');
     
-    // הסרת סימני מטבע ורווחים
-    let cleaned = str.replace(/[₪$\s,]/g, '');
+    // ניקוי סימני מטבע ורווחים
+    let cleaned = str.replace(/[₪$\s]/g, '');
     
-    // אם יש יותר מנקודה אחת (פורמט אירופאי שגוי), ניקח רק את האחרונה כעשרונית
-    const parts = cleaned.split('.');
-    if (parts.length > 2) {
-      cleaned = parts.slice(0, -1).join('') + '.' + parts[parts.length - 1];
+    // זיהוי פורמט עשרוני (פסיק מול נקודה)
+    const commaIndex = cleaned.lastIndexOf(',');
+    const dotIndex = cleaned.lastIndexOf('.');
+    
+    if (commaIndex > dotIndex) {
+      // פורמט אירופאי/ישראלי: 1.234,56
+      cleaned = cleaned.replace(/\./g, '').replace(',', '.');
+    } else {
+      // פורמט אמריקאי: 1,234.56
+      cleaned = cleaned.replace(/,/g, '');
     }
 
     const num = parseFloat(cleaned);
     return isNaN(num) ? 0 : (isNegative ? -Math.abs(num) : Math.abs(num));
+  };
+
+  const parseHebrewDate = (val: any): string => {
+    if (val instanceof Date) return val.toISOString();
+    if (!val) return new Date().toISOString();
+    
+    const str = String(val).trim();
+    // תמיכה בפורמט DD/MM/YY או DD/MM/YYYY
+    const parts = str.split(/[\/\-\.]/);
+    if (parts.length === 3) {
+      const day = parseInt(parts[0]);
+      const month = parseInt(parts[1]) - 1;
+      let year = parseInt(parts[2]);
+      if (year < 100) year += 2000;
+      const d = new Date(year, month, day);
+      if (!isNaN(d.getTime())) return d.toISOString();
+    }
+    
+    const d = new Date(str);
+    return isNaN(d.getTime()) ? new Date().toISOString() : d.toISOString();
   };
 
   const processFileRaw = async (file: File): Promise<any[][]> => {
@@ -78,49 +103,34 @@ export function ImportActions({ onImport }: ImportActionsProps) {
     setIsImporting(true);
     try {
       const rawRows = await processFileRaw(file);
-      if (rawRows.length < 2) throw new Error("קובץ ריק");
+      if (rawRows.length < 1) throw new Error("קובץ ריק");
 
-      const targetHeaders = ["סכום", "תאריך", "תיאור"];
-      let headerRowIndex = -1;
+      const mapped: Transaction[] = [];
       
-      for (let i = 0; i < Math.min(rawRows.length, 20); i++) {
-        const row = rawRows[i].map(c => String(c || "").trim());
-        const matches = targetHeaders.filter(h => row.some(cell => cell.includes(h)));
-        if (matches.length >= 2) {
-          headerRowIndex = i;
-          break;
-        }
-      }
+      rawRows.forEach((row, i) => {
+        if (!row || row.length < 2) return;
+        
+        // חיפוש סכום בשורה
+        const amount = Math.abs(parseAmount(row.find(c => typeof c === 'number' || (typeof c === 'string' && /[\d]/.test(c)))));
+        if (amount === 0) return;
 
-      const startIdx = headerRowIndex === -1 ? 0 : headerRowIndex + 1;
-      const headers = headerRowIndex === -1 ? [] : rawRows[headerRowIndex].map(h => String(h || "").trim());
-      const findIdx = (names: string[]) => headers.findIndex(h => names.some(n => h.includes(n)));
+        // חיפוש תיאור בשורה
+        const description = row.find(c => typeof c === 'string' && c.length > 3) || "הוצאה כללית";
 
-      const amountIdx = findIdx(["סכום", "Amount", "סה\"כ"]);
-      const dateIdx = findIdx(["תאריך", "Date"]);
-      const descIdx = findIdx(["תיאור", "Description", "פרטים"]);
-
-      const mapped: Transaction[] = rawRows.slice(startIdx).map((row, index) => {
-        const amount = Math.abs(parseAmount(amountIdx !== -1 ? row[amountIdx] : row[1]));
-        const description = String(descIdx !== -1 ? row[descIdx] : row[2] || "הוצאה");
-        const dateVal = dateIdx !== -1 ? row[dateIdx] : row[0];
-
-        if (amount === 0) return null;
-
-        return {
-          id: `var-${Date.now()}-${index}`,
-          date: dateVal instanceof Date ? dateVal.toISOString() : new Date().toISOString(),
+        mapped.push({
+          id: `var-${Date.now()}-${i}`,
+          date: new Date().toISOString(),
           amount,
-          description,
+          description: String(description),
           category: 'Variable Expense',
           type: 'expense',
           isProjected: false,
           source: 'variable_sheet'
-        };
-      }).filter((t): t is Transaction => t !== null);
+        });
+      });
 
       onImport(mapped, 'variable');
-      toast({ title: "הייבוא הושלם", description: `יובאו ${mapped.length} שורות.` });
+      toast({ title: "הייבוא הושלם", description: `יובאו ${mapped.length} שורות מהקובץ.` });
     } catch (error) {
       toast({ variant: "destructive", title: "שגיאה בייבוא", description: "לא ניתן היה לעבד את הקובץ." });
     } finally {
@@ -137,28 +147,24 @@ export function ImportActions({ onImport }: ImportActionsProps) {
     try {
       const rawRows = await processFileRaw(file);
       
-      // הגדרת עמודות היעד
-      const bankHeaders = ["תאריך", "תיאור", "חובה", "זכות"];
+      // מילות מפתח לחיפוש שורת הכותרת
+      const targetKeywords = ["תאריך", "תיאור", "חובה", "זכות"];
       let headerRowIndex = -1;
       
-      // חיפוש השורה שמכילה את הכותרות
-      for (let i = 0; i < Math.min(rawRows.length, 50); i++) {
-        if (!rawRows[i]) continue;
-        const row = rawRows[i].map(c => String(c || "").trim());
-        const matches = bankHeaders.filter(h => row.some(cell => cell.includes(h)));
-        if (matches.length >= 3) {
+      for (let i = 0; i < Math.min(rawRows.length, 100); i++) {
+        const row = (rawRows[i] || []).map(c => String(c || "").trim());
+        const matchCount = targetKeywords.filter(k => row.some(cell => cell.includes(k))).length;
+        if (matchCount >= 3) {
           headerRowIndex = i;
           break;
         }
       }
 
       if (headerRowIndex === -1) {
-        throw new Error("לא נמצאה שורת כותרת מתאימה (תאריך, תיאור, חובה, זכות)");
+        throw new Error("לא נמצאה שורת הכותרות המבוקשת (תאריך, תיאור, חובה, זכות)");
       }
 
       const headers = rawRows[headerRowIndex].map(h => String(h || "").trim());
-      
-      // מציאת אינדקסים לפי מילות מפתח
       const findCol = (keys: string[]) => headers.findIndex(h => keys.some(k => h.includes(k)));
 
       const dateIdx = findCol(["תאריך"]);
@@ -180,37 +186,31 @@ export function ImportActions({ onImport }: ImportActionsProps) {
         const mainDesc = descIdx !== -1 ? String(row[descIdx] || "").trim() : "";
         const rawDesc = [actionType, mainDesc].filter(Boolean).join(" - ");
         
-        // קריאה זהירה של סכומים
-        const creditVal = creditIdx !== -1 ? Math.abs(parseAmount(row[creditIdx])) : 0;
-        const debitVal = debitIdx !== -1 ? Math.abs(parseAmount(row[debitIdx])) : 0;
-        const balanceVal = balanceIdx !== -1 ? Math.abs(parseAmount(row[balanceIdx])) : 0;
+        const creditVal = Math.abs(parseAmount(row[creditIdx]));
+        const debitVal = Math.abs(parseAmount(row[debitIdx]));
+        const balanceVal = Math.abs(parseAmount(row[balanceIdx]));
 
+        // בדיקה שהשורה מכילה תאריך וסכום כלשהו שאינו היתרה המצטברת
         if (!dateVal || (creditVal === 0 && debitVal === 0)) continue;
         if (rawDesc.includes('משיכת שיק')) continue;
 
         let amount = 0;
         let type: Transaction['type'] = 'expense';
 
-        // זיהוי אם מדובר בהכנסה או הוצאה
-        if (creditVal !== 0) {
+        // מניעת מצב שבו עמודת היתרה מזוהה כסכום הפעולה
+        if (creditVal !== 0 && creditVal !== balanceVal) {
           amount = creditVal;
           type = 'income';
-        } else if (debitVal !== 0) {
+        } else if (debitVal !== 0 && debitVal !== balanceVal) {
           amount = debitVal;
           type = 'expense';
-        }
-
-        // הגנה מפני זיהוי מוטעה של עמודת היתרה כסכום
-        // אם הסכום זהה ליתרה והוא גדול מאוד, כנראה שהעמודות התערבבו
-        if (balanceVal !== 0 && amount === balanceVal && amount > 50000) {
-          continue; 
         }
 
         if (amount === 0) continue;
 
         let category = 'Uncategorized';
         try {
-          if (rawDesc.length > 2) {
+          if (rawDesc.length > 1) {
             const aiResponse = await categorizeBankTransaction({ transactionDescription: rawDesc });
             category = aiResponse.category;
           }
@@ -220,7 +220,7 @@ export function ImportActions({ onImport }: ImportActionsProps) {
 
         processed.push({
           id: `bank-${Date.now()}-${i}`,
-          date: dateVal instanceof Date ? dateVal.toISOString() : new Date().toISOString(),
+          date: parseHebrewDate(dateVal),
           amount,
           description: rawDesc,
           type,
@@ -231,10 +231,14 @@ export function ImportActions({ onImport }: ImportActionsProps) {
       }
 
       if (processed.length === 0) {
-        toast({ variant: "destructive", title: "לא יובאו תנועות", description: "ודא שהנתונים בעמודות חובה/זכות תקינים." });
+        toast({ 
+          variant: "destructive", 
+          title: "לא יובאו תנועות", 
+          description: "נמצאה שורת הכותרת אך לא נמצאו נתונים תקינים בשורות הבאות. וודא שקיימים סכומים בעמודות חובה או זכות." 
+        });
       } else {
         onImport(processed, 'bank');
-        toast({ title: "סנכרון הושלם", description: `עובדו ${processed.length} תנועות מהבנק.` });
+        toast({ title: "סנכרון הושלם", description: `עובדו ${processed.length} תנועות מהבנק בהצלחה.` });
       }
     } catch (error: any) {
       toast({ variant: "destructive", title: "שגיאה בייבוא", description: error.message || "תקלה בעיבוד הקובץ." });
