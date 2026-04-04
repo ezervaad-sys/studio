@@ -66,16 +66,15 @@ service cloud.firestore {
     /**
      * @description Bulletin Board Rules. 
      * Residents (any signed-in user) can list/get published posts.
-     * Managers can manage all posts.
+     * For prototyping: Allow any signed-in user to create/manage their own posts.
      */
     match /bulletin_board_posts/{postId} {
       allow get: if isManager() || (isSignedIn() && resource.data.status == 'Published');
-      // For list, we allow any signed-in user, but for residents, the query must 
-      // be constrained to only published posts on the client side to pass.
       allow list: if isSignedIn();
-      allow create: if isManager() && request.resource.data.authorId == request.auth.uid;
-      allow update: if isManager() && resource != null;
-      allow delete: if isManager() && resource != null;
+      // Allow creation if signed in and setting author correctly
+      allow create: if isSignedIn() && request.resource.data.authorId == request.auth.uid;
+      // Allow update/delete if signed in and either a manager or the author
+      allow update, delete: if isSignedIn() && (isManager() || resource.data.authorId == request.auth.uid);
     }
 
     match /community_inquiries/{inquiryId} {
