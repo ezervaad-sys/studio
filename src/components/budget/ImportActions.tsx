@@ -33,23 +33,30 @@ export function ImportActions({ onImport }: ImportActionsProps) {
     if (typeof val === 'number') return val;
     
     let str = String(val).trim();
-    if (!str) return 0;
+    if (!str || str === "0" || str === "-") return 0;
 
     const isNegative = str.includes('(') || str.includes('-');
     
     // ניקוי סימני מטבע ורווחים
-    let cleaned = str.replace(/[₪$\s]/g, '');
+    let cleaned = str.replace(/[₪$\s,]/g, '');
     
-    // זיהוי פורמט עשרוני (פסיק מול נקודה)
-    const commaIndex = cleaned.lastIndexOf(',');
-    const dotIndex = cleaned.lastIndexOf('.');
-    
-    if (commaIndex > dotIndex) {
-      // פורמט אירופאי/ישראלי: 1.234,56
-      cleaned = cleaned.replace(/\./g, '').replace(',', '.');
-    } else {
-      // פורמט אמריקאי: 1,234.56
-      cleaned = cleaned.replace(/,/g, '');
+    // זיהוי פורמט עשרוני
+    if (cleaned.includes('.') && cleaned.includes(',')) {
+      const lastComma = cleaned.lastIndexOf(',');
+      const lastDot = cleaned.lastIndexOf('.');
+      if (lastComma > lastDot) {
+        cleaned = cleaned.replace(/\./g, '').replace(',', '.');
+      } else {
+        cleaned = cleaned.replace(/,/g, '');
+      }
+    } else if (cleaned.includes(',')) {
+      // אם יש רק פסיק, נבדוק אם הוא משמש כנקודה עשרונית (נפוץ בייצוא בנקים מסוימים)
+      const parts = cleaned.split(',');
+      if (parts[1] && parts[1].length <= 2) {
+        cleaned = cleaned.replace(',', '.');
+      } else {
+        cleaned = cleaned.replace(',', '');
+      }
     }
 
     const num = parseFloat(cleaned);
@@ -61,7 +68,6 @@ export function ImportActions({ onImport }: ImportActionsProps) {
     if (!val) return new Date().toISOString();
     
     const str = String(val).trim();
-    // תמיכה בפורמט DD/MM/YY או DD/MM/YYYY
     const parts = str.split(/[\/\-\.]/);
     if (parts.length === 3) {
       const day = parseInt(parts[0]);
@@ -103,18 +109,12 @@ export function ImportActions({ onImport }: ImportActionsProps) {
     setIsImporting(true);
     try {
       const rawRows = await processFileRaw(file);
-      if (rawRows.length < 1) throw new Error("קובץ ריק");
-
       const mapped: Transaction[] = [];
       
       rawRows.forEach((row, i) => {
         if (!row || row.length < 2) return;
-        
-        // חיפוש סכום בשורה
         const amount = Math.abs(parseAmount(row.find(c => typeof c === 'number' || (typeof c === 'string' && /[\d]/.test(c)))));
         if (amount === 0) return;
-
-        // חיפוש תיאור בשורה
         const description = row.find(c => typeof c === 'string' && c.length > 3) || "הוצאה כללית";
 
         mapped.push({
@@ -146,14 +146,12 @@ export function ImportActions({ onImport }: ImportActionsProps) {
     setIsImporting(true);
     try {
       const rawRows = await processFileRaw(file);
-      
-      // מילות מפתח לחיפוש שורת הכותרת
       const targetKeywords = ["תאריך", "תיאור", "חובה", "זכות"];
       let headerRowIndex = -1;
       
-      for (let i = 0; i < Math.min(rawRows.length, 100); i++) {
+      for (let i = 0; i < Math.min(rawRows.length, 50); i++) {
         const row = (rawRows[i] || []).map(c => String(c || "").trim());
-        const matchCount = targetKeywords.filter(k => row.some(cell => cell.includes(k))).length;
+        const matchCount = targetKeywords.filter(k => row.some(cell => cell === k || cell.includes(k))).length;
         if (matchCount >= 3) {
           headerRowIndex = i;
           break;
@@ -165,7 +163,7 @@ export function ImportActions({ onImport }: ImportActionsProps) {
       }
 
       const headers = rawRows[headerRowIndex].map(h => String(h || "").trim());
-      const findCol = (keys: string[]) => headers.findIndex(h => keys.some(k => h.includes(k)));
+      const findCol = (keys: string[]) => headers.findIndex(h => keys.some(k => h === k || (h.includes(k) && h.length < k.length + 5)));
 
       const dateIdx = findCol(["תאריך"]);
       const descIdx = findCol(["תיאור"]);
@@ -190,14 +188,13 @@ export function ImportActions({ onImport }: ImportActionsProps) {
         const debitVal = Math.abs(parseAmount(row[debitIdx]));
         const balanceVal = Math.abs(parseAmount(row[balanceIdx]));
 
-        // בדיקה שהשורה מכילה תאריך וסכום כלשהו שאינו היתרה המצטברת
         if (!dateVal || (creditVal === 0 && debitVal === 0)) continue;
         if (rawDesc.includes('משיכת שיק')) continue;
 
         let amount = 0;
         let type: Transaction['type'] = 'expense';
 
-        // מניעת מצב שבו עמודת היתרה מזוהה כסכום הפעולה
+        // לוגיקה מחמירה: אנחנו לוקחים רק מחובה או מזכות, ומבטיחים שזה לא היתרה
         if (creditVal !== 0 && creditVal !== balanceVal) {
           amount = creditVal;
           type = 'income';
@@ -234,7 +231,7 @@ export function ImportActions({ onImport }: ImportActionsProps) {
         toast({ 
           variant: "destructive", 
           title: "לא יובאו תנועות", 
-          description: "נמצאה שורת הכותרת אך לא נמצאו נתונים תקינים בשורות הבאות. וודא שקיימים סכומים בעמודות חובה או זכות." 
+          description: "לא נמצאו נתונים תקינים בעמודות חובה או זכות. וודא שהסכומים אינם בעמודת היתרה בלבד." 
         });
       } else {
         onImport(processed, 'bank');
