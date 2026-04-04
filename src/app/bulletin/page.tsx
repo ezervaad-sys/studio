@@ -5,7 +5,22 @@ import { useState, useMemo } from "react";
 import { Announcement } from "@/lib/types";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Megaphone, Calendar, ShieldAlert, Hammer, Info, Plus, Search, X, Bell, Construction, PartyPopper } from "lucide-react";
+import { 
+  Megaphone, 
+  Calendar, 
+  ShieldAlert, 
+  Info, 
+  Plus, 
+  Search, 
+  X, 
+  Bell, 
+  Construction, 
+  PartyPopper,
+  Sprout,
+  Droplets,
+  Zap,
+  Trash2
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -29,7 +44,16 @@ const mockAnnouncements: (Announcement & { imageUrl: string })[] = [
     date: '2024-03-18',
     urgent: true,
     category: 'Infrastructure',
-    imageUrl: 'https://picsum.photos/seed/infra1/600/400'
+    imageUrl: 'https://picsum.photos/seed/water1/600/400'
+  },
+  {
+    id: '5',
+    title: 'איסוף גזם ופסולת גינון',
+    content: 'תושבים יקרים, איסוף הגזם השבועי יתקיים ביום שלישי. נא להוציא את הגזם בערב שלפני בתוך שקים או בערימות מסודרות.',
+    date: '2024-03-20',
+    urgent: false,
+    category: 'Infrastructure',
+    imageUrl: 'https://picsum.photos/seed/garden1/600/400'
   },
   {
     id: '3',
@@ -63,8 +87,17 @@ export default function BulletinBoardPage() {
     });
   }, [searchTerm, activeCategory]);
 
-  const getCategoryIcon = (category: Announcement['category']) => {
-    switch (category) {
+  const getCategoryIcon = (item: Announcement) => {
+    const title = item.title.toLowerCase();
+    const content = item.content.toLowerCase();
+    
+    // מנגנון זיהוי אייקון לפי מילות מפתח
+    if (title.includes('גזם') || title.includes('גינון') || content.includes('גזם')) return <Sprout className="h-4 w-4" />;
+    if (title.includes('מים') || content.includes('מים')) return <Droplets className="h-4 w-4" />;
+    if (title.includes('חשמל') || content.includes('חשמל')) return <Zap className="h-4 w-4" />;
+    if (title.includes('אשפה') || title.includes('פסולת')) return <Trash2 className="h-4 w-4" />;
+
+    switch (item.category) {
       case 'Security': return <ShieldAlert className="h-4 w-4" />;
       case 'Infrastructure': return <Construction className="h-4 w-4" />;
       case 'Event': return <PartyPopper className="h-4 w-4" />;
@@ -171,7 +204,7 @@ export default function BulletinBoardPage() {
                 <div className="absolute bottom-3 right-3">
                   <Badge variant="secondary" className={cn("text-xs backdrop-blur-md border-none", getCategoryColor(item.category))}>
                     <span className="flex items-center gap-1.5 font-bold">
-                      {getCategoryIcon(item.category)}
+                      {getCategoryIcon(item)}
                       {getCategoryLabel(item.category)}
                     </span>
                   </Badge>
@@ -187,7 +220,7 @@ export default function BulletinBoardPage() {
                 </div>
                 <CardTitle className="text-lg font-bold leading-tight group-hover:text-primary transition-colors flex items-start gap-2">
                    <span className={cn("p-1.5 rounded-md shrink-0 mt-0.5", getCategoryColor(item.category))}>
-                    {getCategoryIcon(item.category)}
+                    {getCategoryIcon(item)}
                    </span>
                   {item.title}
                 </CardTitle>
