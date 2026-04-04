@@ -8,7 +8,8 @@ import {
   Info, 
   Trash2,
   MapPin,
-  ClipboardList
+  ClipboardList,
+  FileText
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -36,6 +37,16 @@ export default function UsefulInfoPage() {
       }
     },
     {
+      title: "הפקת אישור תושב",
+      description: "הפקת אישור תושב רשמי מהמועצה האזורית באר טוביה באופן מקוון.",
+      icon: FileText,
+      action: {
+        label: "הפק אישור",
+        href: "https://eprmuni.co.il/#/residentConfirmSimple",
+        icon: ExternalLink
+      }
+    },
+    {
       title: "איסוף פסולת אלקטרונית",
       description: "מידע על מועדי איסוף ונקודות מיחזור לפסולת אלקטרונית ביישוב.",
       icon: Trash2,
@@ -57,7 +68,7 @@ export default function UsefulInfoPage() {
         <p className="text-muted-foreground">פרטי קשר וקישורים מהירים לשירותי המועצה.</p>
       </div>
 
-      <div className="grid gap-6 md:grid-cols-1 lg:grid-cols-3">
+      <div className="grid gap-6 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-4">
         {councilItems.map((item, idx) => (
           <Card key={idx} className="border-none shadow-md overflow-hidden transition-all hover:shadow-lg flex flex-col">
             <CardHeader className="bg-muted/30 border-b py-6">
@@ -65,7 +76,7 @@ export default function UsefulInfoPage() {
                 <div className="p-2 rounded-lg bg-primary/10 text-primary">
                   <item.icon className="h-6 w-6" />
                 </div>
-                <CardTitle className="text-xl">{item.title}</CardTitle>
+                <CardTitle className="text-xl leading-tight">{item.title}</CardTitle>
               </div>
             </CardHeader>
             <CardContent className="p-6 flex-1 flex flex-col justify-between gap-6">
