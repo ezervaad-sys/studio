@@ -31,7 +31,7 @@ export default function UsefulInfoPage() {
       icon: ClipboardList,
       action: {
         label: "פתח פנייה",
-        href: "https://www.beer-tuvia.org.il/106/",
+        href: "https://www.beer-tuvia.org.il/331/",
         icon: ExternalLink
       }
     },
