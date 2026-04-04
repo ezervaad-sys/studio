@@ -94,10 +94,9 @@ export default function DashboardPage() {
 
   return (
     <div className="flex flex-col gap-8" dir="rtl">
-      {/* Hero Section - Perfectly integrated with the white background of the logo */}
+      {/* Hero Section */}
       <div className="relative overflow-hidden rounded-2xl bg-white border p-8 shadow-sm">
         <div className="relative z-10 flex flex-col md:flex-row items-center gap-8">
-          {/* Logo Container - Clean, unrounded, centered integration */}
           <div className="relative h-48 w-72 shrink-0">
             <Image 
               src={logoImage?.imageUrl || "https://i.postimg.cc/zf65JD5T/logo11.jpg"} 
@@ -105,7 +104,6 @@ export default function DashboardPage() {
               fill 
               className="object-contain"
               priority
-              data-ai-hint="village logo"
             />
           </div>
           <div className="flex flex-col text-center md:text-right gap-2">
@@ -115,11 +113,10 @@ export default function DashboardPage() {
             </div>
             <h1 className="text-4xl font-black tracking-tight text-primary md:text-5xl">מרכז כפרי עזר</h1>
             <p className="text-lg text-muted-foreground font-medium max-w-xl">
-              ברוכים הבאים למערכת "עזר קישור" - הבית הדיגיטלי לניהול התקציב, הפניות והקהילה של מרכז כפרי עזר.
+              ברוכים הבאים למערכת "עזר קישור" - הבית הדיגיטלי לניהול התקציב, ההודעות והקהילה של מרכז כפרי עזר.
             </p>
           </div>
         </div>
-        {/* Subtle decorative elements */}
         <div className="absolute -left-20 -top-20 h-64 w-64 rounded-full bg-primary/5 blur-3xl" />
         <div className="absolute -right-20 -bottom-20 h-64 w-64 rounded-full bg-accent/5 blur-3xl" />
       </div>
@@ -138,7 +135,7 @@ export default function DashboardPage() {
           <CardHeader className="flex flex-row items-center justify-between">
             <CardTitle className="flex items-center gap-2 text-lg">
               <Megaphone className="h-5 w-5 text-accent" />
-              חדשות ועדכונים אחרונים
+              הודעות ועדכונים אחרונים
             </CardTitle>
             <Button variant="ghost" size="sm" asChild>
               <Link href="/bulletin" className="flex items-center">
@@ -152,7 +149,7 @@ export default function DashboardPage() {
                 <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
               </div>
             ) : announcements.length === 0 ? (
-              <p className="text-center py-8 text-muted-foreground text-sm">אין עדכונים חדשים להצגה.</p>
+              <p className="text-center py-8 text-muted-foreground text-sm">אין הודעות חדשות להצגה.</p>
             ) : (
               announcements.map((item) => (
                 <div 
@@ -174,12 +171,6 @@ export default function DashboardPage() {
                         <div className="flex items-center gap-1 text-expense animate-pulse">
                           <Bell className="h-3.5 w-3.5" />
                           <span className="text-[10px] font-bold">דחוף</span>
-                        </div>
-                      )}
-                      {item.expirationDate && (
-                        <div className="flex items-center gap-1 text-orange-600">
-                          <Clock className="h-3 w-3" />
-                          <span className="text-[9px] font-bold">בתוקף עד {new Date(item.expirationDate).toLocaleDateString('he-IL')}</span>
                         </div>
                       )}
                     </div>

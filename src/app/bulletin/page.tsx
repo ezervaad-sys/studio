@@ -163,14 +163,14 @@ export default function BulletinBoardPage() {
     if (db) {
       addDocumentNonBlocking(collection(db, "bulletin_board_posts"), newPost);
       setIsDialogOpen(false);
-      toast({ title: "הודעה פורסמה", description: "ההודעה התווספה ללוח המודעות בהצלחה." });
+      toast({ title: "הודעה פורסמה", description: "ההודעה התווספה בהצלחה." });
     }
   };
 
   const handleDelete = (id: string) => {
     if (db) {
       deleteDocumentNonBlocking(doc(db, "bulletin_board_posts", id));
-      toast({ title: "הודעה נמחקה", description: "ההודעה הוסרה מלוח המודעות." });
+      toast({ title: "הודעה נמחקה", description: "ההודעה הוסרה בהצלחה." });
     }
   };
 
@@ -180,32 +180,32 @@ export default function BulletinBoardPage() {
         <div className="flex flex-col gap-1">
           <h1 className="text-3xl font-bold text-primary flex items-center gap-2">
             <Megaphone className="h-8 w-8 text-accent" />
-            לוח מודעות היישוב
+            הודעות היישוב
           </h1>
-          <p className="text-muted-foreground">כל העדכונים וההודעות הרשמיות של ועד היישוב לתושבים.</p>
+          <p className="text-muted-foreground">כל העדכונים וההודעות הרשמיות של מרכז כפרי עזר.</p>
         </div>
 
         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
           <DialogTrigger asChild>
             <Button className="bg-accent hover:bg-accent/90 text-white w-fit">
               <Plus className="ml-2 h-4 w-4" />
-              הוסף מודעה חדשה
+              הוסף הודעה חדשה
             </Button>
           </DialogTrigger>
           <DialogContent className="sm:max-w-[425px]" dir="rtl">
             <form onSubmit={handleAddAnnouncement}>
               <DialogHeader>
-                <DialogTitle>פרסום מודעה חדשה</DialogTitle>
+                <DialogTitle>פרסום הודעה חדשה</DialogTitle>
                 <DialogDescription>מלא את פרטי ההודעה שתוצג לכל תושבי היישוב.</DialogDescription>
               </DialogHeader>
               <div className="grid gap-4 py-4">
                 <div className="grid gap-2">
-                  <Label htmlFor="title">כותרת המודעה</Label>
+                  <Label htmlFor="title">כותרת</Label>
                   <Input id="title" name="title" placeholder="למשל: עדכון בנושא איסוף גזם" required />
                 </div>
                 <div className="grid gap-2">
-                  <Label htmlFor="content">תוכן ההודעה</Label>
-                  <Textarea id="content" name="content" placeholder="פרט כאן את תוכן המודעה..." required />
+                  <Label htmlFor="content">תוכן</Label>
+                  <Textarea id="content" name="content" placeholder="פרט כאן את תוכן ההודעה..." required />
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div className="grid gap-2">
@@ -232,7 +232,7 @@ export default function BulletinBoardPage() {
                   </div>
                 </div>
                 <div className="grid gap-2">
-                  <Label htmlFor="expirationDate">תוקף המודעה (תמחק יום לאחר מכן)</Label>
+                  <Label htmlFor="expirationDate">תוקף ההודעה</Label>
                   <Input id="expirationDate" name="expirationDate" type="date" />
                 </div>
               </div>
@@ -248,7 +248,7 @@ export default function BulletinBoardPage() {
         <div className="relative w-full md:max-w-sm">
           <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input 
-            placeholder="חפש מודעות..." 
+            placeholder="חפש הודעות..." 
             className="pr-10"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
@@ -274,7 +274,7 @@ export default function BulletinBoardPage() {
       ) : filteredItems.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-20 text-muted-foreground gap-4">
           <Info className="h-12 w-12 opacity-20" />
-          <p className="text-lg">לא נמצאו מודעות.</p>
+          <p className="text-lg">לא נמצאו הודעות.</p>
         </div>
       ) : (
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
@@ -342,7 +342,7 @@ export default function BulletinBoardPage() {
               
               <CardFooter className="pt-4 pb-4 border-t bg-muted/5">
                 <Button variant="ghost" size="sm" className="w-full text-xs text-primary font-semibold hover:bg-primary/5">
-                  קרא עוד ופרטים נוספים
+                  קרא עוד
                 </Button>
               </CardFooter>
             </Card>

@@ -44,7 +44,7 @@ const navItems = [
     href: "/budget",
   },
   {
-    title: "לוח מודעות",
+    title: "הודעות",
     icon: Megaphone,
     href: "/bulletin",
   },
