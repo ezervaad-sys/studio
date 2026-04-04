@@ -1,20 +1,26 @@
+
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { Announcement } from "@/lib/types";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Megaphone, Calendar, ShieldAlert, Hammer, Info, Plus } from "lucide-react";
+import { Megaphone, Calendar, ShieldAlert, Hammer, Info, Plus, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { cn } from "@/lib/utils";
+import Image from "next/image";
 
-const mockAnnouncements: Announcement[] = [
+const mockAnnouncements: (Announcement & { imageUrl: string })[] = [
   {
     id: '1',
     title: 'ערב קהילתי בנושא תכנון עתידי',
     content: 'תושבים יקרים, אנו מזמינים אתכם לערב פתוח שבו נציג את תוכנית הפיתוח של השטחים הירוקים ביישוב. הנוכחות חשובה!',
     date: '2024-03-25',
     urgent: false,
-    category: 'Event'
+    category: 'Event',
+    imageUrl: 'https://picsum.photos/seed/event1/600/400'
   },
   {
     id: '2',
@@ -22,7 +28,8 @@ const mockAnnouncements: Announcement[] = [
     content: 'עקב עבודות תשתית דחופות, תתבצע הפסקת מים ברחוב האורן ביום שני הקרוב בין השעות 08:00 ל-12:00.',
     date: '2024-03-18',
     urgent: true,
-    category: 'Infrastructure'
+    category: 'Infrastructure',
+    imageUrl: 'https://picsum.photos/seed/infra1/600/400'
   },
   {
     id: '3',
@@ -30,7 +37,8 @@ const mockAnnouncements: Announcement[] = [
     content: 'לאור המצב, צוות הביטחון מרענן את ההנחיות. אנא וודאו כי כל האורחים נרשמים מראש במוקד.',
     date: '2024-03-15',
     urgent: true,
-    category: 'Security'
+    category: 'Security',
+    imageUrl: 'https://picsum.photos/seed/sec1/600/400'
   },
   {
     id: '4',
@@ -38,12 +46,22 @@ const mockAnnouncements: Announcement[] = [
     content: 'הרישום לחוגי הקיץ לילדים נפתח! פרטים נוספים באתר המתנ"ס ובמזכירות.',
     date: '2024-03-10',
     urgent: false,
-    category: 'General'
+    category: 'General',
+    imageUrl: 'https://picsum.photos/seed/gen1/600/400'
   }
 ];
 
 export default function BulletinBoardPage() {
-  const [items] = useState<Announcement[]>(mockAnnouncements);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [activeCategory, setActiveCategory] = useState("All");
+
+  const filteredItems = useMemo(() => {
+    return mockAnnouncements.filter(item => {
+      const matchesSearch = item.title.includes(searchTerm) || item.content.includes(searchTerm);
+      const matchesCategory = activeCategory === "All" || item.category === activeCategory;
+      return matchesSearch && matchesCategory;
+    });
+  }, [searchTerm, activeCategory]);
 
   const getCategoryIcon = (category: Announcement['category']) => {
     switch (category) {
@@ -54,55 +72,118 @@ export default function BulletinBoardPage() {
     }
   };
 
+  const getCategoryLabel = (category: string) => {
+    switch (category) {
+      case 'Security': return 'ביטחון';
+      case 'Infrastructure': return 'תשתית';
+      case 'Event': return 'אירוע';
+      case 'General': return 'כללי';
+      default: return 'הכל';
+    }
+  };
+
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-bold text-primary">לוח מודעות היישוב</h1>
-          <p className="text-sm text-muted-foreground">כל העדכונים וההודעות הרשמיות של ועד היישוב.</p>
+          <h1 className="text-3xl font-bold text-primary">לוח מודעות היישוב</h1>
+          <p className="text-muted-foreground">כל העדכונים וההודעות הרשמיות של ועד היישוב לתושבים.</p>
         </div>
-        <Button className="bg-accent hover:bg-accent/90 text-white">
+        <Button className="bg-accent hover:bg-accent/90 text-white w-fit">
           <Plus className="ml-2 h-4 w-4" />
-          הוסף מודעה
+          הוסף מודעה (מנהל)
         </Button>
       </div>
 
-      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-        {items.map((item) => (
-          <Card key={item.id} className={cn(
-            "flex flex-col overflow-hidden border-none shadow-md transition-all hover:scale-[1.02]",
-            item.urgent ? "ring-2 ring-expense ring-offset-2" : ""
-          )}>
-            <CardHeader className={cn(
-              "pb-3",
-              item.urgent ? "bg-expense/5" : "bg-primary/5"
-            )}>
-              <div className="flex justify-between items-start mb-2">
-                <Badge variant={item.urgent ? "destructive" : "secondary"} className="text-[10px]">
-                  <span className="flex items-center gap-1">
-                    {getCategoryIcon(item.category)}
-                    {item.category === 'General' ? 'כללי' : item.category === 'Security' ? 'ביטחון' : item.category === 'Event' ? 'אירוע' : 'תשתית'}
-                  </span>
-                </Badge>
-                <span className="text-[10px] text-muted-foreground font-medium">{item.date}</span>
-              </div>
-              <CardTitle className="text-base font-bold leading-tight">{item.title}</CardTitle>
-            </CardHeader>
-            <CardContent className="pt-4 flex-1">
-              <p className="text-sm text-muted-foreground leading-relaxed">
-                {item.content}
-              </p>
-            </CardContent>
-            <CardFooter className="pt-0 pb-4">
-              <Button variant="ghost" size="sm" className="text-xs text-primary px-0 hover:bg-transparent hover:underline">
-                קרא עוד...
-              </Button>
-            </CardFooter>
-          </Card>
-        ))}
+      <div className="flex flex-col md:flex-row gap-4 items-center">
+        <div className="relative w-full md:max-w-sm">
+          <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input 
+            placeholder="חפש מודעות..." 
+            className="pr-10"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+          />
+          {searchTerm && (
+            <button 
+              onClick={() => setSearchTerm("")}
+              className="absolute left-3 top-1/2 -translate-y-1/2"
+            >
+              <X className="h-4 w-4 text-muted-foreground hover:text-foreground" />
+            </button>
+          )}
+        </div>
+        
+        <Tabs defaultValue="All" className="w-full md:w-auto" onValueChange={setActiveCategory}>
+          <TabsList className="bg-muted/50">
+            <TabsTrigger value="All">הכל</TabsTrigger>
+            <TabsTrigger value="Security">ביטחון</TabsTrigger>
+            <TabsTrigger value="Infrastructure">תשתית</TabsTrigger>
+            <TabsTrigger value="Event">אירועים</TabsTrigger>
+            <TabsTrigger value="General">כללי</TabsTrigger>
+          </TabsList>
+        </Tabs>
       </div>
+
+      {filteredItems.length === 0 ? (
+        <div className="flex flex-col items-center justify-center py-20 text-muted-foreground gap-4">
+          <Info className="h-12 w-12 opacity-20" />
+          <p className="text-lg">לא נמצאו מודעות העונות על החיפוש שלך.</p>
+          <Button variant="outline" onClick={() => {setSearchTerm(""); setActiveCategory("All");}}>אפס פילטרים</Button>
+        </div>
+      ) : (
+        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+          {filteredItems.map((item) => (
+            <Card key={item.id} className={cn(
+              "flex flex-col overflow-hidden border-none shadow-md transition-all hover:shadow-xl group",
+              item.urgent ? "ring-2 ring-expense ring-offset-2" : ""
+            )}>
+              <div className="relative h-48 w-full overflow-hidden">
+                <Image 
+                  src={item.imageUrl} 
+                  alt={item.title}
+                  fill
+                  className="object-cover transition-transform group-hover:scale-110"
+                  data-ai-hint={item.category.toLowerCase()}
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
+                <div className="absolute bottom-3 right-3">
+                  <Badge variant={item.urgent ? "destructive" : "secondary"} className="text-xs backdrop-blur-md">
+                    <span className="flex items-center gap-1">
+                      {getCategoryIcon(item.category)}
+                      {getCategoryLabel(item.category)}
+                    </span>
+                  </Badge>
+                </div>
+              </div>
+              
+              <CardHeader className="pb-2">
+                <div className="flex justify-between items-center mb-1">
+                  <span className="text-[10px] text-muted-foreground font-medium flex items-center gap-1">
+                    <Calendar className="h-3 w-3" />
+                    {item.date}
+                  </span>
+                </div>
+                <CardTitle className="text-lg font-bold leading-tight group-hover:text-primary transition-colors">
+                  {item.title}
+                </CardTitle>
+              </CardHeader>
+              
+              <CardContent className="pt-0 flex-1">
+                <p className="text-sm text-muted-foreground leading-relaxed line-clamp-3">
+                  {item.content}
+                </p>
+              </CardContent>
+              
+              <CardFooter className="pt-4 pb-4 border-t bg-muted/5">
+                <Button variant="ghost" size="sm" className="w-full text-xs text-primary font-semibold hover:bg-primary/5">
+                  קרא עוד ופרטים נוספים
+                </Button>
+              </CardFooter>
+            </Card>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
-
-import { cn } from "@/lib/utils";

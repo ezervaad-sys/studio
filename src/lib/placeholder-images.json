@@ -7,16 +7,28 @@
       "imageHint": "community landscape"
     },
     {
-      "id": "news-1",
-      "description": "Community meeting",
-      "imageUrl": "https://picsum.photos/seed/news1/600/400",
-      "imageHint": "community meeting"
+      "id": "news-security",
+      "description": "Security and safety theme",
+      "imageUrl": "https://picsum.photos/seed/sec1/600/400",
+      "imageHint": "security shield"
     },
     {
-      "id": "news-2",
-      "description": "Gardening event",
-      "imageUrl": "https://picsum.photos/seed/news2/600/400",
-      "imageHint": "gardening park"
+      "id": "news-infra",
+      "description": "Infrastructure and water works",
+      "imageUrl": "https://picsum.photos/seed/infra1/600/400",
+      "imageHint": "construction tools"
+    },
+    {
+      "id": "news-event",
+      "description": "Community gathering and event",
+      "imageUrl": "https://picsum.photos/seed/event1/600/400",
+      "imageHint": "community gathering"
+    },
+    {
+      "id": "news-general",
+      "description": "General announcement info",
+      "imageUrl": "https://picsum.photos/seed/gen1/600/400",
+      "imageHint": "information sign"
     }
   ]
 }
