@@ -149,6 +149,8 @@ export function ImportActions({ onImport }: ImportActionsProps) {
     try {
       const rawRows = await processFileRaw(file);
       const targetKeywords = ["תאריך", "תיאור", "חובה", "זכות"];
+      const ignoreKeywords = ["יתרת פתיחה", "יתרה קודמת", "סיכום", "יתרה ליום", "יתרה מצטברת", "עברה מיתרה"];
+      
       let headerRowIndex = -1;
       
       // חיפוש שורת הכותרות ב-50 השורות הראשונות
@@ -187,6 +189,10 @@ export function ImportActions({ onImport }: ImportActionsProps) {
         const mainDesc = descIdx !== -1 ? String(row[descIdx] || "").trim() : "";
         const rawDesc = [actionType, mainDesc].filter(Boolean).join(" - ");
         
+        // בדיקת מילות מפתח להתעלמות (יתרת פתיחה וכו')
+        const shouldIgnore = ignoreKeywords.some(keyword => rawDesc.includes(keyword));
+        if (shouldIgnore) continue;
+
         const creditVal = Math.abs(parseAmount(row[creditIdx]));
         const debitVal = Math.abs(parseAmount(row[debitIdx]));
         const balanceVal = Math.abs(parseAmount(row[balanceIdx]));
@@ -200,19 +206,19 @@ export function ImportActions({ onImport }: ImportActionsProps) {
         let amount = 0;
         let type: Transaction['type'] = 'expense';
 
-        // לוגיקה מחמירה: אנחנו לוקחים רק מחובה או מזכות, ומבטיחים שזה לא היתרה המצטברת
-        // בבנקים בדרך כלל היתרה מופיעה בכל שורה והיא סכום גבוה. 
-        // הסכום של הפעולה יהיה רק באחת מהעמודות (חובה או זכות) והוא כמעט תמיד שונה מהיתרה (אלא אם היתרה התאפסה בדיוק)
-        if (creditVal !== 0 && creditVal !== balanceVal) {
+        // לוגיקה מחמירה: לוקחים סכום רק אם הוא מופיע בחובה או זכות, ומוודאים שהוא לא פשוט היתרה המצטברת
+        // ברוב הבנקים, בשורת יתרת פתיחה, החובה והזכות יהיו 0 (או ריקים) והיתרה תהיה מלאה.
+        if (creditVal !== 0 && (balanceIdx === -1 || creditVal !== balanceVal)) {
           amount = creditVal;
           type = 'income';
-        } else if (debitVal !== 0 && debitVal !== balanceVal) {
+        } else if (debitVal !== 0 && (balanceIdx === -1 || debitVal !== balanceVal)) {
           amount = debitVal;
           type = 'expense';
         }
 
         // מקרה קצה: אם היתרה היא 0 והסכום הוא גם 0, או שהפעולה עצמה יצרה יתרה ששווה לסכום (נדיר)
-        if (amount === 0) {
+        // אנחנו מאפשרים את זה רק אם התיאור לא מכיל מילות "יתרה"
+        if (amount === 0 && !rawDesc.includes("יתרה")) {
            if (creditVal > 0) { amount = creditVal; type = 'income'; }
            else if (debitVal > 0) { amount = debitVal; type = 'expense'; }
         }
@@ -245,7 +251,7 @@ export function ImportActions({ onImport }: ImportActionsProps) {
         toast({ 
           variant: "destructive", 
           title: "לא יובאו תנועות", 
-          description: "לא נמצאו נתונים תקינים בעמודות חובה או זכות. וודא שהסכומים אינם בעמודת היתרה בלבד." 
+          description: "לא נמצאו פעולות תקינות. וודא שהקובץ אינו מכיל רק יתרות פתיחה/סיכום." 
         });
       } else {
         onImport(processed, 'bank');
@@ -320,4 +326,3 @@ export function ImportActions({ onImport }: ImportActionsProps) {
     </div>
   );
 }
-
