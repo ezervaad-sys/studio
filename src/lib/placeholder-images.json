@@ -2,37 +2,37 @@
   "placeholderImages": [
     {
       "id": "community-hero",
-      "description": "A peaceful small community landscape",
+      "description": "נוף קהילתי כפרי ושליו",
       "imageUrl": "https://picsum.photos/seed/ezer1/1200/400",
       "imageHint": "community landscape"
     },
     {
       "id": "ezer-logo",
-      "description": "לוגו מושב עזר: בתים צבעוניים תחת קשת בענן עם הכיתוב מרכז כפרי עזר",
-      "imageUrl": "https://picsum.photos/seed/ezer-logo-rainbow/400/400",
+      "description": "לוגו מושב עזר: בתים ירוקים תחת קשת בענן - 'מרכז כפרי עזר'",
+      "imageUrl": "https://picsum.photos/seed/ezer-village-rainbow/400/400",
       "imageHint": "village rainbow logo"
     },
     {
       "id": "news-security",
-      "description": "Security and safety theme",
+      "description": "נושא ביטחון ושמירה",
       "imageUrl": "https://picsum.photos/seed/sec1/600/400",
       "imageHint": "security shield"
     },
     {
       "id": "news-infra",
-      "description": "Infrastructure and water works",
+      "description": "תשתיות ועבודות מים",
       "imageUrl": "https://picsum.photos/seed/infra1/600/400",
       "imageHint": "construction tools"
     },
     {
       "id": "news-event",
-      "description": "Community gathering and event",
+      "description": "אירוע קהילתי ומפגש תושבים",
       "imageUrl": "https://picsum.photos/seed/event1/600/400",
       "imageHint": "community gathering"
     },
     {
       "id": "news-general",
-      "description": "General announcement info",
+      "description": "מידע ועדכונים כלליים",
       "imageUrl": "https://picsum.photos/seed/gen1/600/400",
       "imageHint": "information sign"
     }
