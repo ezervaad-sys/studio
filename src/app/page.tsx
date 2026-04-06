@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useMemo } from "react";
+import { useState, useMemo } from "react";
 import { Announcement } from "@/lib/types";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { 
@@ -20,8 +20,10 @@ import {
   Phone,
   ClipboardList,
   FileText,
-  ExternalLink,
-  MapPin
+  MapPin,
+  ChevronDown,
+  ChevronUp,
+  ExternalLink
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
@@ -30,10 +32,16 @@ import { useCollection, useFirestore, useMemoFirebase, useUser } from "@/firebas
 import { collection, query, orderBy, limit } from "firebase/firestore";
 import Image from "next/image";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
 
 export default function DashboardPage() {
   const db = useFirestore();
   const { user } = useUser();
+  const [isLinksOpen, setIsLinksOpen] = useState(false);
 
   const logoImage = PlaceHolderImages.find(img => img.id === 'ezer-logo');
 
@@ -89,10 +97,10 @@ export default function DashboardPage() {
   };
 
   const quickLinks = [
-    { title: "מוקד המועצה (106)", icon: Phone, href: "tel:088509106", color: "bg-blue-50 text-blue-600" },
-    { title: "פתיחת קריאה במוקד", icon: ClipboardList, href: "https://www.beer-tuvia.org.il/331/", color: "bg-green-50 text-green-600" },
-    { title: "הפקת אישור תושב", icon: FileText, href: "https://eprmuni.co.il/#/residentConfirmSimple", color: "bg-purple-50 text-purple-600" },
-    { title: "פסולת אלקטרונית", icon: Trash2, href: "https://mai.org.il/%D7%94%D7%96%D7%9E%D7%A0%D7%AA-%D7%90%D7%99%D7%A1%D7%95%D7%A3/?cityName=%D7%91%D7%90%D7%A8+%D7%98%D7%95%D7%91%D7%99%D7%94", color: "bg-orange-50 text-orange-600" },
+    { title: "מוקד המועצה (106)", icon: Phone, href: "tel:088509106", color: "bg-blue-50 text-blue-600", description: "דיווח על תקלות וקבלת מידע 24/7" },
+    { title: "פתיחת קריאה במוקד", icon: ClipboardList, href: "https://www.beer-tuvia.org.il/331/", color: "bg-green-50 text-green-600", description: "מערכת הפניות הדיגיטלית של המועצה" },
+    { title: "הפקת אישור תושב", icon: FileText, href: "https://eprmuni.co.il/#/residentConfirmSimple", color: "bg-purple-50 text-purple-600", description: "הפקת אישור רשמי באופן מקוון" },
+    { title: "פסולת אלקטרונית", icon: Trash2, href: "https://mai.org.il/%D7%94%D7%96%D7%9E%D7%A0%D7%AA-%D7%90%D7%99%D7%A1%D7%95%D7%A3/?cityName=%D7%91%D7%90%D7%A8+%D7%98%D7%95%D7%91%D7%99%D7%94", color: "bg-orange-50 text-orange-600", description: "הזמנת פינוי פסולת אלקטרונית" },
   ];
 
   return (
@@ -124,23 +132,52 @@ export default function DashboardPage() {
         <div className="absolute -right-20 -bottom-20 h-64 w-64 rounded-full bg-accent/5 blur-3xl" />
       </div>
 
-      {/* Quick Links Grid */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        {quickLinks.map((link, idx) => (
-          <a 
-            key={idx} 
-            href={link.href} 
-            target={link.href.startsWith('http') ? "_blank" : undefined}
-            rel="noopener noreferrer"
-            className="flex flex-col items-center justify-center p-6 rounded-xl bg-white border border-transparent hover:border-primary/20 hover:shadow-md transition-all gap-3 group"
+      {/* Useful Info Collapsible Section */}
+      <Collapsible
+        open={isLinksOpen}
+        onOpenChange={setIsLinksOpen}
+        className="w-full space-y-2"
+      >
+        <CollapsibleTrigger asChild>
+          <Button 
+            variant="outline" 
+            className="w-full flex items-center justify-between p-6 h-auto bg-white hover:bg-muted/10 border-none shadow-sm rounded-xl transition-all"
           >
-            <div className={cn("p-4 rounded-full transition-transform group-hover:scale-110", link.color)}>
-              <link.icon className="h-6 w-6" />
+            <div className="flex items-center gap-3">
+              <div className="p-2 rounded-lg bg-accent/10 text-accent">
+                <Info className="h-6 w-6" />
+              </div>
+              <div className="flex flex-col items-start">
+                <span className="text-lg font-bold text-foreground">מידע שימושי וקישורים מהירים</span>
+                <span className="text-xs text-muted-foreground">לחץ כאן לפתיחת מוקדי המועצה ושירותים נוספים</span>
+              </div>
             </div>
-            <span className="text-xs font-bold text-center text-foreground/80">{link.title}</span>
-          </a>
-        ))}
-      </div>
+            {isLinksOpen ? <ChevronUp className="h-5 w-5" /> : <ChevronDown className="h-5 w-5" />}
+          </Button>
+        </CollapsibleTrigger>
+        <CollapsibleContent className="space-y-4 animate-in fade-in-0 slide-in-from-top-2 duration-300">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 pt-2">
+            {quickLinks.map((link, idx) => (
+              <a 
+                key={idx} 
+                href={link.href} 
+                target={link.href.startsWith('http') ? "_blank" : undefined}
+                rel="noopener noreferrer"
+                className="flex flex-col items-center justify-center p-6 rounded-xl bg-white border border-transparent hover:border-primary/20 hover:shadow-md transition-all gap-3 group text-center"
+              >
+                <div className={cn("p-4 rounded-full transition-transform group-hover:scale-110", link.color)}>
+                  <link.icon className="h-6 w-6" />
+                </div>
+                <div className="flex flex-col gap-1">
+                  <span className="text-sm font-bold text-foreground">{link.title}</span>
+                  <span className="text-[10px] text-muted-foreground">{link.description}</span>
+                </div>
+                <ExternalLink className="h-3 w-3 text-muted-foreground/50 opacity-0 group-hover:opacity-100 transition-opacity" />
+              </a>
+            ))}
+          </div>
+        </CollapsibleContent>
+      </Collapsible>
 
       <div className="grid gap-6 md:grid-cols-3">
         {/* Latest Announcements */}
@@ -200,7 +237,7 @@ export default function DashboardPage() {
           </CardContent>
         </Card>
 
-        {/* Resident Inquiry Status / Secondary Info */}
+        {/* Resident Inquiry Status */}
         <div className="flex flex-col gap-6">
           <Card className="border-none shadow-md">
             <CardHeader>
@@ -244,13 +281,13 @@ export default function DashboardPage() {
              <CardHeader className="relative z-10">
                <CardTitle className="text-lg flex items-center gap-2">
                  <Info className="h-5 w-5" />
-                 מידע שימושי
+                 מידע שימושי נוסף
                </CardTitle>
              </CardHeader>
              <CardContent className="relative z-10">
                <p className="text-xs opacity-90 mb-4">כל מה שצריך לדעת על שירותי המועצה, חירום וקישורים חשובים במקום אחד.</p>
                <Button variant="secondary" size="sm" className="w-full text-xs font-bold" asChild>
-                 <Link href="/useful-info">למידע נוסף</Link>
+                 <Link href="/useful-info">לכל המידע</Link>
                </Button>
              </CardContent>
              <div className="absolute -right-4 -bottom-4 h-24 w-24 bg-white/10 rounded-full blur-2xl" />
@@ -260,3 +297,4 @@ export default function DashboardPage() {
     </div>
   );
 }
+
