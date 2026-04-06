@@ -2,9 +2,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { Transaction, Announcement } from "@/lib/types";
-import { generateProjectedIncomes } from "@/lib/finance-utils";
-import { FinancialOverview } from "@/components/budget/FinancialOverview";
+import { Announcement } from "@/lib/types";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { 
   Megaphone, 
@@ -19,7 +17,10 @@ import {
   Trash2,
   Bell,
   Loader2,
-  Clock,
+  Phone,
+  ClipboardList,
+  FileText,
+  ExternalLink,
   MapPin
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -35,11 +36,6 @@ export default function DashboardPage() {
   const { user } = useUser();
 
   const logoImage = PlaceHolderImages.find(img => img.id === 'ezer-logo');
-
-  // Budget data
-  const transactions = useMemo(() => {
-    return generateProjectedIncomes(new Date().getFullYear());
-  }, []);
 
   // Firestore Announcements Subscription
   const announcementsQuery = useMemoFirebase(() => {
@@ -63,7 +59,7 @@ export default function DashboardPage() {
         if (now > cleanupTime) return false;
       }
       return true;
-    }).slice(0, 5);
+    }).slice(0, 4);
   }, [rawAnnouncements]);
 
   const getCategoryIcon = (item: Announcement) => {
@@ -92,10 +88,17 @@ export default function DashboardPage() {
     }
   };
 
+  const quickLinks = [
+    { title: "מוקד המועצה (106)", icon: Phone, href: "tel:088509106", color: "bg-blue-50 text-blue-600" },
+    { title: "פתיחת קריאה במוקד", icon: ClipboardList, href: "https://www.beer-tuvia.org.il/331/", color: "bg-green-50 text-green-600" },
+    { title: "הפקת אישור תושב", icon: FileText, href: "https://eprmuni.co.il/#/residentConfirmSimple", color: "bg-purple-50 text-purple-600" },
+    { title: "פסולת אלקטרונית", icon: Trash2, href: "https://mai.org.il/%D7%94%D7%96%D7%9E%D7%A0%D7%AA-%D7%90%D7%99%D7%A1%D7%95%D7%A3/?cityName=%D7%91%D7%90%D7%A8+%D7%98%D7%95%D7%91%D7%99%D7%94", color: "bg-orange-50 text-orange-600" },
+  ];
+
   return (
     <div className="flex flex-col gap-8" dir="rtl">
       {/* Hero Section */}
-      <div className="relative overflow-hidden rounded-2xl bg-white border p-8 shadow-sm">
+      <div className="relative overflow-hidden rounded-2xl bg-white p-8 border-none">
         <div className="relative z-10 flex flex-col md:flex-row items-center gap-8">
           <div className="relative h-48 w-72 shrink-0">
             <Image 
@@ -113,7 +116,7 @@ export default function DashboardPage() {
             </div>
             <h1 className="text-4xl font-black tracking-tight text-primary md:text-5xl">מרכז כפרי עזר</h1>
             <p className="text-lg text-muted-foreground font-medium max-w-xl">
-              ברוכים הבאים למערכת "עזר קישור" - הבית הדיגיטלי לניהול התקציב, ההודעות והקהילה של מרכז כפרי עזר.
+              ברוכים הבאים למערכת "עזר קישור" - המרכז הדיגיטלי לתושבי מרכז כפרי עזר.
             </p>
           </div>
         </div>
@@ -121,25 +124,35 @@ export default function DashboardPage() {
         <div className="absolute -right-20 -bottom-20 h-64 w-64 rounded-full bg-accent/5 blur-3xl" />
       </div>
 
-      <div className="flex flex-col gap-2">
-        <h2 className="text-2xl font-bold tracking-tight text-foreground/80 flex items-center gap-2">
-          סקירה פיננסית שנתית
-        </h2>
-        <p className="text-sm text-muted-foreground">מעקב אחר הכנסות מול הוצאות בזמן אמת.</p>
+      {/* Quick Links Grid */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        {quickLinks.map((link, idx) => (
+          <a 
+            key={idx} 
+            href={link.href} 
+            target={link.href.startsWith('http') ? "_blank" : undefined}
+            rel="noopener noreferrer"
+            className="flex flex-col items-center justify-center p-6 rounded-xl bg-white border border-transparent hover:border-primary/20 hover:shadow-md transition-all gap-3 group"
+          >
+            <div className={cn("p-4 rounded-full transition-transform group-hover:scale-110", link.color)}>
+              <link.icon className="h-6 w-6" />
+            </div>
+            <span className="text-xs font-bold text-center text-foreground/80">{link.title}</span>
+          </a>
+        ))}
       </div>
 
-      <FinancialOverview transactions={transactions} />
-
-      <div className="grid gap-6 md:grid-cols-2">
-        <Card className="border-none shadow-md">
+      <div className="grid gap-6 md:grid-cols-3">
+        {/* Latest Announcements */}
+        <Card className="md:col-span-2 border-none shadow-md">
           <CardHeader className="flex flex-row items-center justify-between">
             <CardTitle className="flex items-center gap-2 text-lg">
               <Megaphone className="h-5 w-5 text-accent" />
-              הודעות אחרונות
+              עדכונים והודעות
             </CardTitle>
             <Button variant="ghost" size="sm" asChild>
               <Link href="/bulletin" className="flex items-center">
-                הכל <ChevronLeft className="mr-1 h-4 w-4" />
+                לכל ההודעות <ChevronLeft className="mr-1 h-4 w-4" />
               </Link>
             </Button>
           </CardHeader>
@@ -151,22 +164,22 @@ export default function DashboardPage() {
             ) : announcements.length === 0 ? (
               <p className="text-center py-8 text-muted-foreground text-sm">אין הודעות חדשות להצגה.</p>
             ) : (
-              announcements.map((item) => (
-                <div 
-                  key={item.id} 
-                  className={cn(
-                    "p-4 rounded-lg border-r-4 transition-all relative group overflow-hidden",
-                    item.urgent ? "bg-red-50 border-expense" : "bg-muted/30 border-primary/40 hover:bg-muted/50"
-                  )}
-                >
-                  <div className="flex justify-between items-start mb-2">
-                    <div className="flex items-center gap-2">
-                      <span className={cn("p-1.5 rounded-md", getCategoryColor(item.category))}>
-                        {getCategoryIcon(item)}
-                      </span>
-                      <h3 className="font-bold text-sm">{item.title}</h3>
-                    </div>
-                    <div className="flex flex-col items-end gap-1">
+              <div className="grid gap-4">
+                {announcements.map((item) => (
+                  <div 
+                    key={item.id} 
+                    className={cn(
+                      "p-4 rounded-lg border-r-4 transition-all relative group overflow-hidden",
+                      item.urgent ? "bg-red-50 border-expense" : "bg-muted/30 border-primary/40 hover:bg-muted/50"
+                    )}
+                  >
+                    <div className="flex justify-between items-start mb-2">
+                      <div className="flex items-center gap-2">
+                        <span className={cn("p-1.5 rounded-md", getCategoryColor(item.category))}>
+                          {getCategoryIcon(item)}
+                        </span>
+                        <h3 className="font-bold text-sm">{item.title}</h3>
+                      </div>
                       {item.urgent && (
                         <div className="flex items-center gap-1 text-expense animate-pulse">
                           <Bell className="h-3.5 w-3.5" />
@@ -174,56 +187,75 @@ export default function DashboardPage() {
                         </div>
                       )}
                     </div>
+                    <p className="text-xs text-muted-foreground line-clamp-2 pr-8">{item.content}</p>
+                    <div className="flex items-center justify-between mt-3">
+                      <span className="text-[10px] text-muted-foreground">
+                        {new Date(item.postDate || '').toLocaleDateString('he-IL')}
+                      </span>
+                    </div>
                   </div>
-                  <p className="text-xs text-muted-foreground line-clamp-2 pr-8">{item.content}</p>
-                  <div className="flex items-center justify-between mt-3">
-                    <span className="text-[10px] text-muted-foreground">
-                      {new Date(item.postDate || '').toLocaleDateString('he-IL')}
-                    </span>
-                    <Link href="/bulletin" className="text-[10px] text-primary font-bold hover:underline opacity-0 group-hover:opacity-100 transition-opacity">
-                      קרא עוד
-                    </Link>
-                  </div>
-                </div>
-              ))
+                ))}
+              </div>
             )}
           </CardContent>
         </Card>
 
-        <Card className="border-none shadow-md">
-          <CardHeader>
-            <CardTitle className="text-lg">סטטוס פניות תושבים</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col items-center justify-center py-8">
-             <div className="relative h-32 w-32 mb-4">
-               <svg className="h-full w-full" viewBox="0 0 100 100">
-                 <circle cx="50" cy="50" r="45" fill="none" stroke="hsl(var(--muted))" strokeWidth="8" />
-                 <circle cx="50" cy="50" r="45" fill="none" stroke="hsl(var(--primary))" strokeWidth="8" strokeDasharray="210 283" strokeLinecap="round" />
-               </svg>
-               <div className="absolute inset-0 flex flex-col items-center justify-center">
-                 <span className="text-2xl font-bold">12</span>
-                 <span className="text-[10px] text-muted-foreground">פניות החודש</span>
+        {/* Resident Inquiry Status / Secondary Info */}
+        <div className="flex flex-col gap-6">
+          <Card className="border-none shadow-md">
+            <CardHeader>
+              <CardTitle className="text-lg">סטטוס פניות תושבים</CardTitle>
+            </CardHeader>
+            <CardContent className="flex flex-col items-center justify-center py-6">
+               <div className="relative h-28 w-28 mb-4">
+                 <svg className="h-full w-full" viewBox="0 0 100 100">
+                   <circle cx="50" cy="50" r="45" fill="none" stroke="hsl(var(--muted))" strokeWidth="8" />
+                   <circle cx="50" cy="50" r="45" fill="none" stroke="hsl(var(--primary))" strokeWidth="8" strokeDasharray="210 283" strokeLinecap="round" />
+                 </svg>
+                 <div className="absolute inset-0 flex flex-col items-center justify-center">
+                   <span className="text-2xl font-bold">12</span>
+                   <span className="text-[10px] text-muted-foreground">פניות החודש</span>
+                 </div>
                </div>
-             </div>
-             <div className="grid grid-cols-3 gap-4 w-full text-center text-xs">
-               <div>
-                 <span className="block font-bold text-expense">4</span>
-                 <span className="text-muted-foreground">פתוחות</span>
+               <div className="grid grid-cols-3 gap-2 w-full text-center text-[10px]">
+                 <div>
+                   <span className="block font-bold text-expense">4</span>
+                   <span className="text-muted-foreground">פתוחות</span>
+                 </div>
+                 <div>
+                   <span className="block font-bold text-projected">2</span>
+                   <span className="text-muted-foreground">בטיפול</span>
+                 </div>
+                 <div>
+                   <span className="block font-bold text-actual">6</span>
+                   <span className="text-muted-foreground">סגורות</span>
+                 </div>
                </div>
-               <div>
-                 <span className="block font-bold text-projected">2</span>
-                 <span className="text-muted-foreground">בטיפול</span>
-               </div>
-               <div>
-                 <span className="block font-bold text-actual">6</span>
-                 <span className="text-muted-foreground">הסתיימו</span>
-               </div>
-             </div>
-             <Button variant="outline" className="mt-6 w-full text-xs" asChild>
-               <Link href="/inquiries">נהל פניות</Link>
-             </Button>
-          </CardContent>
-        </Card>
+               <Button variant="outline" className="mt-6 w-full text-xs gap-2" asChild>
+                 <Link href="/inquiries">
+                   פתיחת פנייה לוועד
+                   <ChevronLeft className="h-3 w-3" />
+                 </Link>
+               </Button>
+            </CardContent>
+          </Card>
+
+          <Card className="border-none shadow-md bg-accent text-accent-foreground overflow-hidden relative">
+             <CardHeader className="relative z-10">
+               <CardTitle className="text-lg flex items-center gap-2">
+                 <Info className="h-5 w-5" />
+                 מידע שימושי
+               </CardTitle>
+             </CardHeader>
+             <CardContent className="relative z-10">
+               <p className="text-xs opacity-90 mb-4">כל מה שצריך לדעת על שירותי המועצה, חירום וקישורים חשובים במקום אחד.</p>
+               <Button variant="secondary" size="sm" className="w-full text-xs font-bold" asChild>
+                 <Link href="/useful-info">למידע נוסף</Link>
+               </Button>
+             </CardContent>
+             <div className="absolute -right-4 -bottom-4 h-24 w-24 bg-white/10 rounded-full blur-2xl" />
+          </Card>
+        </div>
       </div>
     </div>
   );
