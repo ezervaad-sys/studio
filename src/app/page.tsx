@@ -135,7 +135,7 @@ export default function DashboardPage() {
           <CardHeader className="flex flex-row items-center justify-between">
             <CardTitle className="flex items-center gap-2 text-lg">
               <Megaphone className="h-5 w-5 text-accent" />
-              הודעות ועדכונים אחרונים
+              הודעות אחרונות
             </CardTitle>
             <Button variant="ghost" size="sm" asChild>
               <Link href="/bulletin" className="flex items-center">
