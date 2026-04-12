@@ -35,7 +35,9 @@ service cloud.firestore {
     }
 
     match /committee_tasks/{taskId} {
-      allow read, write: if isManager();
+      // Allow all signed in users to see tasks for the dashboard to work
+      allow read: if isSignedIn();
+      allow write: if isManager();
     }
 
     match /roles_admin/{userId} {
@@ -46,15 +48,17 @@ service cloud.firestore {
     }
 
     match /transaction_categories/{catId} {
-      allow read: if isManager();
+      allow read: if isSignedIn();
       allow write: if isAdmin();
     }
 
     match /projected_incomes/{id} {
-      allow read, write: if isManager();
+      allow read: if isSignedIn();
+      allow write: if isManager();
     }
     match /financial_transactions/{id} {
-      allow read, write: if isManager();
+      allow read: if isSignedIn();
+      allow write: if isManager();
     }
 
     match /bulletin_board_posts/{postId} {
