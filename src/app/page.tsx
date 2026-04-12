@@ -2,7 +2,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { Announcement } from "@/lib/types";
+import { Announcement, CommitteeTask } from "@/lib/types";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { 
   Megaphone, 
@@ -23,13 +23,17 @@ import {
   MapPin,
   ChevronDown,
   ChevronUp,
-  ExternalLink
+  ExternalLink,
+  Lock,
+  CheckSquare,
+  Clock,
+  AlertCircle
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { useCollection, useFirestore, useMemoFirebase, useUser } from "@/firebase";
-import { collection, query, orderBy, limit } from "firebase/firestore";
+import { collection, query, orderBy, limit, where } from "firebase/firestore";
 import Image from "next/image";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 import {
@@ -37,6 +41,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
+import { Badge } from "@/components/ui/badge";
 
 export default function DashboardPage() {
   const db = useFirestore();
@@ -55,7 +60,21 @@ export default function DashboardPage() {
     );
   }, [db, user]);
 
-  const { data: rawAnnouncements, isLoading } = useCollection<Announcement>(announcementsQuery);
+  const { data: rawAnnouncements, isLoading: isAnnouncementsLoading } = useCollection<Announcement>(announcementsQuery);
+
+  // Firestore Tasks Subscription (Committee only)
+  const tasksQuery = useMemoFirebase(() => {
+    if (!db || !user) return null;
+    return query(
+      collection(db, "committee_tasks"),
+      where("status", "!=", "Completed"),
+      orderBy("status"),
+      orderBy("createdAt", "desc"),
+      limit(5)
+    );
+  }, [db, user]);
+
+  const { data: tasks, isLoading: isTasksLoading } = useCollection<CommitteeTask>(tasksQuery);
 
   const announcements = useMemo(() => {
     if (!rawAnnouncements) return [];
@@ -93,6 +112,14 @@ export default function DashboardPage() {
       case 'Infrastructure': return 'text-orange-600 bg-orange-100';
       case 'Event': return 'text-purple-600 bg-purple-100';
       default: return 'text-blue-600 bg-blue-100';
+    }
+  };
+
+  const getPriorityColor = (priority: CommitteeTask['priority']) => {
+    switch (priority) {
+      case 'High': return 'text-red-600 bg-red-100 border-red-200';
+      case 'Medium': return 'text-orange-600 bg-orange-100 border-orange-200';
+      default: return 'text-blue-600 bg-blue-100 border-blue-200';
     }
   };
 
@@ -194,7 +221,7 @@ export default function DashboardPage() {
             </Button>
           </CardHeader>
           <CardContent className="space-y-4">
-            {isLoading ? (
+            {isAnnouncementsLoading ? (
               <div className="flex justify-center py-8">
                 <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
               </div>
@@ -237,13 +264,64 @@ export default function DashboardPage() {
           </CardContent>
         </Card>
 
-        {/* Resident Inquiry Status */}
-        <div className="flex flex-col gap-6">
-          <Card className="border-none shadow-md">
-            <CardHeader>
-              <CardTitle className="text-lg">סטטוס פניות תושבים</CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-col items-center justify-center py-6">
+        {/* Committee Tasks Section - Only visible to committee/admin logically but visible here for demonstration */}
+        <Card className="border-none shadow-md border-t-4 border-t-primary">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0">
+            <CardTitle className="text-lg flex items-center gap-2">
+              <Lock className="h-4 w-4 text-primary" />
+              אזור ועד - משימות
+            </CardTitle>
+            <Badge variant="outline" className="text-[10px] bg-primary/5 text-primary">ניהול פנימי</Badge>
+          </CardHeader>
+          <CardContent>
+            {isTasksLoading ? (
+              <div className="flex justify-center py-4">
+                <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+              </div>
+            ) : !tasks || tasks.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-8 gap-2 text-center">
+                <CheckSquare className="h-8 w-8 text-muted-foreground/30" />
+                <p className="text-xs text-muted-foreground">אין משימות פתוחות כרגע.</p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {tasks.map((task) => (
+                  <div key={task.id} className="flex flex-col gap-1.5 p-3 rounded-lg bg-muted/20 border border-transparent hover:border-muted-foreground/10 transition-colors">
+                    <div className="flex items-start justify-between gap-2">
+                      <h4 className="text-xs font-bold leading-tight">{task.title}</h4>
+                      <Badge className={cn("text-[8px] px-1.5 py-0", getPriorityColor(task.priority))}>
+                        {task.priority === 'High' ? 'דחוף' : task.priority === 'Medium' ? 'בינוני' : 'נמוך'}
+                      </Badge>
+                    </div>
+                    <p className="text-[10px] text-muted-foreground line-clamp-2">{task.description}</p>
+                    <div className="flex items-center justify-between mt-1">
+                      <span className="text-[9px] text-muted-foreground flex items-center gap-1">
+                        <Clock className="h-2.5 w-2.5" />
+                        {new Date(task.createdAt).toLocaleDateString('he-IL')}
+                      </span>
+                      <span className="text-[9px] font-medium text-primary">
+                        {task.status === 'Open' ? 'ממתין' : 'בטיפול'}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+            <Button variant="ghost" size="sm" className="w-full mt-4 text-[10px] gap-2 h-8" disabled>
+              ניהול משימות מלא
+              <ChevronLeft className="h-3 w-3" />
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Stats and Info */}
+      <div className="grid gap-6 md:grid-cols-3">
+        <Card className="border-none shadow-md">
+          <CardHeader>
+            <CardTitle className="text-lg">סטטוס פניות תושבים</CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-col items-center justify-center py-6">
                <div className="relative h-28 w-28 mb-4">
                  <svg className="h-full w-full" viewBox="0 0 100 100">
                    <circle cx="50" cy="50" r="45" fill="none" stroke="hsl(var(--muted))" strokeWidth="8" />
@@ -274,27 +352,25 @@ export default function DashboardPage() {
                    <ChevronLeft className="h-3 w-3" />
                  </Link>
                </Button>
-            </CardContent>
-          </Card>
+          </CardContent>
+        </Card>
 
-          <Card className="border-none shadow-md bg-accent text-accent-foreground overflow-hidden relative">
+        <Card className="border-none shadow-md bg-accent text-accent-foreground overflow-hidden relative col-span-1 md:col-span-2">
              <CardHeader className="relative z-10">
                <CardTitle className="text-lg flex items-center gap-2">
-                 <Info className="h-5 w-5" />
+                 <AlertCircle className="h-5 w-5" />
                  מידע שימושי נוסף
                </CardTitle>
              </CardHeader>
              <CardContent className="relative z-10">
-               <p className="text-xs opacity-90 mb-4">כל מה שצריך לדעת על שירותי המועצה, חירום וקישורים חשובים במקום אחד.</p>
-               <Button variant="secondary" size="sm" className="w-full text-xs font-bold" asChild>
-                 <Link href="/useful-info">לכל המידע</Link>
+               <p className="text-sm opacity-90 mb-6">כל מה שצריך לדעת על שירותי המועצה, חירום וקישורים חשובים במקום אחד. המידע מעודכן באופן שוטף עבור תושבי מרכז כפרי עזר.</p>
+               <Button variant="secondary" size="lg" className="w-fit px-8 text-sm font-bold" asChild>
+                 <Link href="/useful-info">לכל המידע המלא</Link>
                </Button>
              </CardContent>
-             <div className="absolute -right-4 -bottom-4 h-24 w-24 bg-white/10 rounded-full blur-2xl" />
-          </Card>
-        </div>
+             <div className="absolute -right-10 -bottom-10 h-40 w-40 bg-white/10 rounded-full blur-3xl" />
+        </Card>
       </div>
     </div>
   );
 }
-

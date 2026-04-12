@@ -35,3 +35,12 @@ export interface Inquiry {
   status: 'pending' | 'in-progress' | 'resolved';
   date: string;
 }
+
+export interface CommitteeTask {
+  id: string;
+  title: string;
+  description: string;
+  status: 'Open' | 'InProgress' | 'Completed';
+  priority: 'Low' | 'Medium' | 'High';
+  createdAt: string;
+}

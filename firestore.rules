@@ -4,7 +4,7 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * Ezer Link Security Rules - Simplified for Prototyping
+     * Ezer Link Security Rules
      */
 
     // --- Helper Functions ---
@@ -34,6 +34,10 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    match /committee_tasks/{taskId} {
+      allow read, write: if isManager();
+    }
+
     match /roles_admin/{userId} {
       allow read, write: if isAdmin();
     }
@@ -53,10 +57,6 @@ service cloud.firestore {
       allow read, write: if isManager();
     }
 
-    /**
-     * Bulletin Board Rules
-     * Simplified: Allow all signed-in users to read and write.
-     */
     match /bulletin_board_posts/{postId} {
       allow read, write: if isSignedIn();
     }

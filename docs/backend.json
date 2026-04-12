@@ -49,6 +49,40 @@
         "updatedAt"
       ]
     },
+    "CommitteeTask": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "CommitteeTask",
+      "type": "object",
+      "description": "Represents a task for the community committee to perform.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string",
+          "description": "The name or brief title of the task."
+        },
+        "description": {
+          "type": "string",
+          "description": "Detailed information about what needs to be done."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Open", "InProgress", "Completed"],
+          "description": "The current status of the task."
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["Low", "Medium", "High"],
+          "description": "The urgency of the task."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "title", "status", "priority", "createdAt"]
+    },
     "TransactionCategory": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "TransactionCategory",
@@ -333,11 +367,27 @@
           "schema": {
             "$ref": "#/backend/entities/User"
           },
-          "description": "Stores user profiles and basic account information, including their assigned role. Only the user themselves can read/update their own profile. Admins can read/update all user profiles.",
+          "description": "Stores user profiles and basic account information, including their assigned role.",
           "params": [
             {
               "name": "userId",
-              "description": "The unique identifier of the user, corresponding to Firebase Authentication UID."
+              "description": "The unique identifier of the user."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/committee_tasks/{taskId}",
+        "definition": {
+          "entityName": "CommitteeTask",
+          "schema": {
+            "$ref": "#/backend/entities/CommitteeTask"
+          },
+          "description": "Stores internal tasks for the committee.",
+          "params": [
+            {
+              "name": "taskId",
+              "description": "The unique identifier for a committee task."
             }
           ]
         }
@@ -349,7 +399,7 @@
           "schema": {
             "$ref": "#/backend/entities/User"
           },
-          "description": "Denormalized collection used for fast role-based authorization checks. A document exists in this collection if the corresponding userId has an 'Admin' role. Access is checked via `exists()` in security rules to ensure Authorization Independence.",
+          "description": "Denormalized collection used for fast role-based authorization checks.",
           "params": [
             {
               "name": "userId",
@@ -365,7 +415,7 @@
           "schema": {
             "$ref": "#/backend/entities/User"
           },
-          "description": "Denormalized collection used for fast role-based authorization checks. A document exists in this collection if the corresponding userId has a 'CommunityLeader' role. Access is checked via `exists()` in security rules to ensure Authorization Independence.",
+          "description": "Denormalized collection used for fast role-based authorization checks.",
           "params": [
             {
               "name": "userId",
@@ -381,7 +431,7 @@
           "schema": {
             "$ref": "#/backend/entities/TransactionCategory"
           },
-          "description": "Master list of financial transaction categories. Read by Community Leaders and Admins. Write by Admins only, ensuring data integrity.",
+          "description": "Master list of financial transaction categories.",
           "params": [
             {
               "name": "transactionCategoryId",
@@ -397,7 +447,7 @@
           "schema": {
             "$ref": "#/backend/entities/ProjectedIncome"
           },
-          "description": "Stores definitions for expected recurring income sources. Accessible only to Community Leaders and Admins for planning and management.",
+          "description": "Stores definitions for expected recurring income sources.",
           "params": [
             {
               "name": "projectedIncomeId",
@@ -413,7 +463,7 @@
           "schema": {
             "$ref": "#/backend/entities/FinancialTransaction"
           },
-          "description": "Records all actual financial movements (income and expenses), imported or manually entered. Restricted to Community Leaders and Admins for read and write access, ensuring financial data security.",
+          "description": "Records all actual financial movements.",
           "params": [
             {
               "name": "financialTransactionId",
@@ -429,7 +479,7 @@
           "schema": {
             "$ref": "#/backend/entities/BulletinBoardPost"
           },
-          "description": "Stores announcements and news posts. Published posts ('status: Published') are readable by all authenticated users. All posts (including 'Draft' or 'Archived' statuses) are readable and writable by Community Leaders and Admins. Includes 'authorId' for ownership context.",
+          "description": "Stores announcements and news posts.",
           "params": [
             {
               "name": "postId",
@@ -445,7 +495,7 @@
           "schema": {
             "$ref": "#/backend/entities/CommunityInquiry"
           },
-          "description": "Stores inquiries and feedback from residents. Submitters can read/update their own inquiries. Users assigned to an inquiry, as well as all Community Leaders and Admins, can read/update. Includes 'submitterId' and 'assignedToUserId' for clear ownership and assignment.",
+          "description": "Stores inquiries and feedback from residents.",
           "params": [
             {
               "name": "inquiryId",
