@@ -5,6 +5,7 @@ service cloud.firestore {
 
     /**
      * Ezer Link Security Rules
+     * Updated to allow listing committee tasks for dashboard.
      */
 
     // --- Helper Functions ---
@@ -35,7 +36,8 @@ service cloud.firestore {
     }
 
     match /committee_tasks/{taskId} {
-      // Allow all signed in users to see tasks for the dashboard to work
+      // Explicitly allow list and get for all signed in users (including anonymous)
+      // This is necessary for the public dashboard component.
       allow read: if isSignedIn();
       allow write: if isManager();
     }
