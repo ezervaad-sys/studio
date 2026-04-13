@@ -62,13 +62,11 @@ export default function DashboardPage() {
 
   const { data: rawAnnouncements, isLoading: isAnnouncementsLoading } = useCollection<Announcement>(announcementsQuery);
 
-  // Firestore Tasks Subscription (Committee only)
+  // Firestore Tasks Subscription (Simplified to rule out index issues)
   const tasksQuery = useMemoFirebase(() => {
     if (!db || !user) return null;
     return query(
       collection(db, "committee_tasks"),
-      where("status", "!=", "Completed"),
-      orderBy("status"),
       orderBy("createdAt", "desc"),
       limit(5)
     );

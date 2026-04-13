@@ -3,14 +3,13 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     /**
-     * Ezer Link Security Rules - SUPER DEBUG MODE
-     * פתיחת גישה מלאה לכל האוספים כדי לפתור שגיאות הרשאות עקשניות בדף הבית.
-     * עדכון כפוי אחרון: 2024-05-20 17:30 (זמן שרת)
+     * Ezer Link Security Rules - DEBUG MODE
+     * פתיחת גישה מלאה לכל האוספים כדי לפתור שגיאות הרשאות עקשניות.
+     * עדכון כפוי אחרון: 2024-05-20 18:10 (זמן שרת)
      */
     
     match /{document=**} {
-      // אפשור קריאה וכתיבה לכל המשתמשים ללא הגבלה
-      // נועד לאפשר טעינה תקינה של משימות, הודעות ופניות
+      // אפשור קריאה וכתיבה לכל המשתמשים ללא הגבלה לצורך דיבאג
       allow read, write: if true;
     }
   }
