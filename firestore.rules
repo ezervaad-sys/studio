@@ -3,15 +3,14 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     /**
-     * Ezer Link Security Rules - DEBUG MODE
-     * Allowing full access to everyone (public) to resolve persistent permission errors.
-     * This is for troubleshooting only.
-     * Last Updated: 2024-05-20 16:15
+     * Ezer Link Security Rules - GLOBAL DEBUG MODE
+     * Allowing full access to all collections to resolve persistent permission errors.
+     * Last Forced Update: 2024-05-20 16:30
      */
     
     match /{document=**} {
-      // פתיחת גישה מלאה לכל המשתמשים (גם ללא התחברות)
-      // זה יבטיח שהדף הראשי יעבוד בוודאות בזמן שאנחנו מזהים את שורש הבעיה
+      // פתיחת גישה מלאה (קריאה וכתיבה) לכל המשתמשים
+      // נועד לפתור שגיאות הרשאות בגישה ל-committee_tasks, bulletin_board_posts וכו'
       allow read, write: if true;
     }
   }
