@@ -61,7 +61,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
-import { he } from "date-fns/locale";
 
 export default function DashboardPage() {
   const { toast } = useToast();
@@ -216,34 +215,33 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* Main Navigation Tabs */}
+      {/* Main Navigation Tabs - Reversed Order */}
       <Tabs defaultValue="useful-info" className="w-full">
         <TabsList className="grid w-full grid-cols-2 md:grid-cols-5 h-auto bg-white p-2 border-none shadow-sm rounded-xl">
-          <TabsTrigger value="useful-info" className="gap-2 py-3 data-[state=active]:bg-primary data-[state=active]:text-white">
-            <Info className="h-4 w-4" />
-            <span className="hidden sm:inline">מידע שימושי וקישורים</span>
-            <span className="sm:hidden">מידע</span>
-          </TabsTrigger>
-          <TabsTrigger value="about" className="gap-2 py-3 data-[state=active]:bg-primary data-[state=active]:text-white">
-            <Home className="h-4 w-4" />
-            <span className="hidden sm:inline">על היישוב</span>
-            <span className="sm:hidden">אודות</span>
-          </TabsTrigger>
-          <TabsTrigger value="youth" className="gap-2 py-3 data-[state=active]:bg-primary data-[state=active]:text-white">
-            <Users className="h-4 w-4" />
-            <span className="hidden sm:inline">ילדים ונוער</span>
-            <span className="sm:hidden">נוער</span>
+          <TabsTrigger value="committee" className="gap-2 py-3 data-[state=active]:bg-primary data-[state=active]:text-white border-l md:border-l-slate-100">
+            <Lock className="h-4 w-4" />
+            <span className="hidden sm:inline">מידע לשימוש הוועד</span>
+            <span className="sm:hidden">ועד</span>
           </TabsTrigger>
           <TabsTrigger value="contact" className="gap-2 py-3 data-[state=active]:bg-primary data-[state=active]:text-white">
             <MessageSquare className="h-4 w-4" />
             <span className="hidden sm:inline">פנייה לוועד</span>
             <span className="sm:hidden">פנייה</span>
           </TabsTrigger>
-          {/* משימת ועד בצד שמאל - בסוף הרשימה ב-RTL */}
-          <TabsTrigger value="committee" className="gap-2 py-3 data-[state=active]:bg-primary data-[state=active]:text-white border-r md:border-r-slate-100">
-            <Lock className="h-4 w-4" />
-            <span className="hidden sm:inline">מידע לשימוש הוועד</span>
-            <span className="sm:hidden">ועד</span>
+          <TabsTrigger value="youth" className="gap-2 py-3 data-[state=active]:bg-primary data-[state=active]:text-white">
+            <Users className="h-4 w-4" />
+            <span className="hidden sm:inline">ילדים ונוער</span>
+            <span className="sm:hidden">נוער</span>
+          </TabsTrigger>
+          <TabsTrigger value="about" className="gap-2 py-3 data-[state=active]:bg-primary data-[state=active]:text-white">
+            <Home className="h-4 w-4" />
+            <span className="hidden sm:inline">על היישוב</span>
+            <span className="sm:hidden">אודות</span>
+          </TabsTrigger>
+          <TabsTrigger value="useful-info" className="gap-2 py-3 data-[state=active]:bg-primary data-[state=active]:text-white">
+            <Info className="h-4 w-4" />
+            <span className="hidden sm:inline">מידע שימושי וקישורים</span>
+            <span className="sm:hidden">מידע</span>
           </TabsTrigger>
         </TabsList>
 
@@ -516,7 +514,7 @@ export default function DashboardPage() {
                 {events.map((event) => (
                   <div key={event.id} className="flex gap-4 p-4 rounded-xl bg-white border border-muted hover:border-primary/20 transition-all shadow-sm">
                     <div className="flex flex-col items-center justify-center bg-primary/10 text-primary rounded-lg min-w-[54px] p-2 h-fit">
-                      <span className="text-[10px] font-bold uppercase">{format(new Date(event.startDate), "MMM", { locale: he })}</span>
+                      <span className="text-[10px] font-bold uppercase">{format(new Date(event.startDate), "MMM")}</span>
                       <span className="text-2xl font-black">{format(new Date(event.startDate), "d")}</span>
                     </div>
                     <div className="flex flex-col gap-1 justify-center">
