@@ -12,7 +12,6 @@ import {
   Info, 
   Plus, 
   Search, 
-  X, 
   Bell, 
   Construction, 
   PartyPopper,
@@ -30,6 +29,7 @@ import { cn } from "@/lib/utils";
 import Image from "next/image";
 import { 
   useCollection, 
+  useDoc,
   useFirestore, 
   useMemoFirebase,
   addDocumentNonBlocking,
@@ -60,38 +60,24 @@ export default function BulletinBoardPage() {
   const [activeCategory, setActiveCategory] = useState("All");
   const [isDialogOpen, setIsDialogOpen] = useState(false);
 
+  // Check role
+  const profileRef = useMemoFirebase(() => user ? doc(db, 'users', user.uid) : null, [db, user]);
+  const { data: profile } = useDoc(profileRef);
+  const isCommitteeMember = profile?.role === 'CommunityLeader' || profile?.role === 'Admin';
+
   // Firestore Subscription
   const announcementsQuery = useMemoFirebase(() => {
-    if (!db || !user) return null;
+    if (!db) return null;
     return query(collection(db, "bulletin_board_posts"), orderBy("postDate", "desc"));
-  }, [db, user]);
+  }, [db]);
 
   const { data: announcements, isLoading } = useCollection<Announcement>(announcementsQuery);
-
-  // Auto-cleanup logic: Delete posts 24h after their expirationDate
-  useEffect(() => {
-    if (announcements && user && db) {
-      const now = new Date();
-      announcements.forEach(post => {
-        if (post.expirationDate) {
-          const expiration = new Date(post.expirationDate);
-          // 24 hours after expiration
-          const cleanupTime = new Date(expiration.getTime() + 24 * 60 * 60 * 1000);
-          
-          if (now > cleanupTime) {
-            deleteDocumentNonBlocking(doc(db, "bulletin_board_posts", post.id));
-          }
-        }
-      });
-    }
-  }, [announcements, user, db]);
 
   const filteredItems = useMemo(() => {
     if (!announcements) return [];
     const now = new Date();
     
     return announcements.filter(item => {
-      // Client-side filtering for expired posts (even before cleanup)
       if (item.expirationDate) {
         const expiration = new Date(item.expirationDate);
         const cleanupTime = new Date(expiration.getTime() + 24 * 60 * 60 * 1000);
@@ -142,13 +128,12 @@ export default function BulletinBoardPage() {
 
   const handleAddAnnouncement = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!user) {
-      toast({ variant: "destructive", title: "שגיאה", description: "עליך להיות מחובר כדי לפרסם הודעה." });
+    if (!user || !isCommitteeMember) {
+      toast({ variant: "destructive", title: "שגיאה", description: "אין לך הרשאות לפרסם הודעה." });
       return;
     }
 
     const formData = new FormData(e.currentTarget);
-    
     const newPost = {
       title: formData.get("title") as string,
       content: formData.get("content") as string,
@@ -169,7 +154,7 @@ export default function BulletinBoardPage() {
   };
 
   const handleDelete = (id: string) => {
-    if (db) {
+    if (db && isCommitteeMember) {
       deleteDocumentNonBlocking(doc(db, "bulletin_board_posts", id));
       toast({ title: "הודעה נמחקה", description: "ההודעה הוסרה בהצלחה." });
     }
@@ -186,76 +171,70 @@ export default function BulletinBoardPage() {
           <p className="text-muted-foreground">כל העדכונים וההודעות הרשמיות של מרכז כפרי עזר.</p>
         </div>
 
-        <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-          <DialogTrigger asChild>
-            <Button className="bg-accent hover:bg-accent/90 text-white w-fit">
-              <Plus className="ml-2 h-4 w-4" />
-              הוסף הודעה חדשה
-            </Button>
-          </DialogTrigger>
-          <DialogContent className="sm:max-w-[425px]" dir="rtl">
-            <form onSubmit={handleAddAnnouncement}>
-              <DialogHeader>
-                <DialogTitle>פרסום הודעה חדשה</DialogTitle>
-                <DialogDescription>מלא את פרטי ההודעה שתוצג לכל תושבי היישוב.</DialogDescription>
-              </DialogHeader>
-              <div className="grid gap-4 py-4">
-                <div className="grid gap-2">
-                  <Label htmlFor="title">כותרת</Label>
-                  <Input id="title" name="title" placeholder="למשל: עדכון בנושא איסוף גזם" required />
-                </div>
-                <div className="grid gap-2">
-                  <Label htmlFor="content">תוכן</Label>
-                  <Textarea id="content" name="content" placeholder="פרט כאן את תוכן ההודעה..." required />
-                </div>
-                <div className="grid grid-cols-2 gap-4">
+        {isCommitteeMember && (
+          <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+            <DialogTrigger asChild>
+              <Button className="bg-accent hover:bg-accent/90 text-white w-fit">
+                <Plus className="ml-2 h-4 w-4" />
+                הוסף הודעה חדשה
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="sm:max-w-[425px]" dir="rtl">
+              <form onSubmit={handleAddAnnouncement}>
+                <DialogHeader>
+                  <DialogTitle>פרסום הודעה חדשה</DialogTitle>
+                  <DialogDescription>מלא את פרטי ההודעה שתוצג לכל תושבי היישוב.</DialogDescription>
+                </DialogHeader>
+                <div className="grid gap-4 py-4">
                   <div className="grid gap-2">
-                    <Label htmlFor="category">קטגוריה</Label>
-                    <Select name="category" defaultValue="General">
-                      <SelectTrigger><SelectValue placeholder="בחר קטגוריה" /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="General">כללי</SelectItem>
-                        <SelectItem value="Security">ביטחון</SelectItem>
-                        <SelectItem value="Infrastructure">תשתית</SelectItem>
-                        <SelectItem value="Event">אירוע</SelectItem>
-                      </SelectContent>
-                    </Select>
+                    <Label htmlFor="title">כותרת</Label>
+                    <Input id="title" name="title" required />
                   </div>
                   <div className="grid gap-2">
-                    <Label htmlFor="urgent">דחיפות</Label>
-                    <Select name="urgent" defaultValue="false">
-                      <SelectTrigger><SelectValue placeholder="בחר דחיפות" /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="false">רגיל</SelectItem>
-                        <SelectItem value="true">דחוף 🔥</SelectItem>
-                      </SelectContent>
-                    </Select>
+                    <Label htmlFor="content">תוכן</Label>
+                    <Textarea id="content" name="content" required />
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="grid gap-2">
+                      <Label htmlFor="category">קטגוריה</Label>
+                      <Select name="category" defaultValue="General">
+                        <SelectTrigger><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="General">כללי</SelectItem>
+                          <SelectItem value="Security">ביטחון</SelectItem>
+                          <SelectItem value="Infrastructure">תשתית</SelectItem>
+                          <SelectItem value="Event">אירוע</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="grid gap-2">
+                      <Label htmlFor="urgent">דחיפות</Label>
+                      <Select name="urgent" defaultValue="false">
+                        <SelectTrigger><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="false">רגיל</SelectItem>
+                          <SelectItem value="true">דחוף 🔥</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                  <div className="grid gap-2">
+                    <Label htmlFor="expirationDate">תוקף ההודעה</Label>
+                    <Input id="expirationDate" name="expirationDate" type="date" />
                   </div>
                 </div>
-                <div className="grid gap-2">
-                  <Label htmlFor="expirationDate">תוקף ההודעה</Label>
-                  <Input id="expirationDate" name="expirationDate" type="date" />
-                </div>
-              </div>
-              <DialogFooter>
-                <Button type="submit" className="w-full bg-primary">פרסם הודעה</Button>
-              </DialogFooter>
-            </form>
-          </DialogContent>
-        </Dialog>
+                <DialogFooter><Button type="submit" className="w-full bg-primary">פרסם הודעה</Button></DialogFooter>
+              </form>
+            </DialogContent>
+          </Dialog>
+        )}
       </div>
 
       <div className="flex flex-col md:flex-row gap-4 items-center">
         <div className="relative w-full md:max-w-sm">
           <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input 
-            placeholder="חפש הודעות..." 
-            className="pr-10"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-          />
+          <Input placeholder="חפש הודעות..." className="pr-10" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
         </div>
-        
         <Tabs defaultValue="All" className="w-full md:w-auto" onValueChange={setActiveCategory}>
           <TabsList className="bg-muted/50">
             <TabsTrigger value="All">הכל</TabsTrigger>
@@ -292,19 +271,16 @@ export default function BulletinBoardPage() {
                 </div>
               )}
               
-              <div className="absolute top-4 right-4 z-20 opacity-0 group-hover:opacity-100 transition-opacity">
-                <Button variant="destructive" size="icon" className="h-8 w-8 rounded-full shadow-lg" onClick={() => handleDelete(item.id)}>
-                  <Trash2 className="h-4 w-4" />
-                </Button>
-              </div>
+              {isCommitteeMember && (
+                <div className="absolute top-4 right-4 z-20 opacity-0 group-hover:opacity-100 transition-opacity">
+                  <Button variant="destructive" size="icon" className="h-8 w-8 rounded-full shadow-lg" onClick={() => handleDelete(item.id)}>
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </div>
+              )}
               
               <div className="relative h-48 w-full overflow-hidden">
-                <Image 
-                  src={`https://picsum.photos/seed/${item.id}/600/400`} 
-                  alt={item.title}
-                  fill
-                  className="object-cover transition-transform group-hover:scale-110"
-                />
+                <Image src={`https://picsum.photos/seed/${item.id}/600/400`} alt={item.title} fill className="object-cover transition-transform group-hover:scale-110" />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
                 <div className="absolute bottom-3 right-3">
                   <Badge variant="secondary" className={cn("text-xs backdrop-blur-md border-none", getCategoryColor(item.category))}>

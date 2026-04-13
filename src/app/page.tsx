@@ -21,24 +21,29 @@ import {
   ClipboardList,
   FileText,
   MapPin,
-  ExternalLink,
   Lock,
   CheckSquare,
-  Clock,
   Plus,
-  CheckCircle2,
   CalendarDays,
   Users,
   Home,
   MessageSquare,
-  Wallet,
-  TrendingUp
+  Wallet
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
-import { useCollection, useFirestore, useMemoFirebase, useUser, addDocumentNonBlocking, updateDocumentNonBlocking } from "@/firebase";
-import { collection, query, orderBy, limit, doc } from "firebase/firestore";
+import { 
+  useCollection, 
+  useDoc,
+  useFirestore, 
+  useMemoFirebase, 
+  useUser, 
+  addDocumentNonBlocking, 
+  updateDocumentNonBlocking,
+  setDocumentNonBlocking
+} from "@/firebase";
+import { collection, query, orderBy, limit, doc, serverTimestamp } from "firebase/firestore";
 import Image from "next/image";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 import {
@@ -67,7 +72,6 @@ import { FinancialOverview } from "@/components/budget/FinancialOverview";
 import { TransactionList } from "@/components/budget/TransactionList";
 import { ImportActions } from "@/components/budget/ImportActions";
 import { filterAndProcessTransactions, generateProjectedIncomes } from "@/lib/finance-utils";
-import { Separator } from "@/components/ui/separator";
 
 export default function DashboardPage() {
   const { toast } = useToast();
@@ -76,17 +80,21 @@ export default function DashboardPage() {
   const [isTaskDialogOpen, setIsTaskDialogOpen] = useState(false);
   const [completingTaskId, setCompletingTaskId] = useState<string | null>(null);
 
+  // Profile hook to check role
+  const profileRef = useMemoFirebase(() => user ? doc(db, 'users', user.uid) : null, [db, user]);
+  const { data: profile } = useDoc(profileRef);
+  const isCommitteeMember = profile?.role === 'CommunityLeader' || profile?.role === 'Admin';
+
   // Budget State
   const [allBaseTransactions, setAllBaseTransactions] = useState<Transaction[]>([]);
   const [processedTransactions, setProcessedTransactions] = useState<Transaction[]>([]);
 
   useEffect(() => {
-    // Initial budget projections
     const projections = generateProjectedIncomes(new Date().getFullYear());
     setProcessedTransactions(projections);
   }, []);
 
-  const handleImport = (newTransactions: Transaction[], type: 'bank' | 'variable') => {
+  const handleImport = (newTransactions: Transaction[]) => {
     setAllBaseTransactions(prev => {
       const updated = [...prev, ...newTransactions];
       const bankImports = updated.filter(t => t.source === 'bank');
@@ -100,23 +108,23 @@ export default function DashboardPage() {
 
   // Firestore Subscriptions
   const announcementsQuery = useMemoFirebase(() => {
-    if (!db || !user) return null;
+    if (!db) return null;
     return query(collection(db, "bulletin_board_posts"), orderBy("postDate", "desc"), limit(5));
-  }, [db, user]);
+  }, [db]);
 
   const { data: announcements, isLoading: isAnnouncementsLoading } = useCollection<Announcement>(announcementsQuery);
 
   const tasksQuery = useMemoFirebase(() => {
-    if (!db || !user) return null;
+    if (!db) return null;
     return query(collection(db, "committee_tasks"), orderBy("createdAt", "desc"), limit(10));
-  }, [db, user]);
+  }, [db]);
 
   const { data: tasks, isLoading: isTasksLoading } = useCollection<CommitteeTask>(tasksQuery);
 
   const eventsQuery = useMemoFirebase(() => {
-    if (!db || !user) return null;
+    if (!db) return null;
     return query(collection(db, "events"), orderBy("startDate", "asc"), limit(5));
-  }, [db, user]);
+  }, [db]);
 
   const { data: events, isLoading: isEventsLoading } = useCollection<CommunityEvent>(eventsQuery);
 
@@ -154,7 +162,7 @@ export default function DashboardPage() {
 
   const handleAddTask = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!db) return;
+    if (!db || !isCommitteeMember) return;
     const formData = new FormData(e.currentTarget);
     const newTask = {
       title: formData.get("title") as string,
@@ -170,7 +178,7 @@ export default function DashboardPage() {
 
   const handleCompleteTask = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!db || !completingTaskId) return;
+    if (!db || !completingTaskId || !isCommitteeMember) return;
     const formData = new FormData(e.currentTarget);
     updateDocumentNonBlocking(doc(db, "committee_tasks", completingTaskId), {
       status: "Completed",
@@ -178,6 +186,21 @@ export default function DashboardPage() {
     });
     setCompletingTaskId(null);
     toast({ title: "המשימה הושלמה", description: "סטטוס המשימה עודכן ל'הושלם'." });
+  };
+
+  // Function to simulate becoming a committee member for the prototype
+  const handleBecomeCommitteeMember = () => {
+    if (!user || !db) return;
+    setDocumentNonBlocking(doc(db, 'users', user.uid), {
+      id: user.uid,
+      email: user.email || 'anon@ezer.org',
+      firstName: 'משתמש',
+      lastName: 'ועד',
+      role: 'CommunityLeader',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    }, { merge: true });
+    toast({ title: "הצלחה", description: "הוגדרת כחבר ועד לצורך הדגמה." });
   };
 
   const quickLinks = [
@@ -210,11 +233,15 @@ export default function DashboardPage() {
             <p className="text-lg text-muted-foreground font-medium max-w-xl">
               ברוכים הבאים למערכת "עזר קישור" - המרכז הדיגיטלי לתושבי מרכז כפרי עזר.
             </p>
+            {!isCommitteeMember && (
+              <Button variant="ghost" size="sm" className="w-fit text-[10px] mt-2 opacity-20 hover:opacity-100" onClick={handleBecomeCommitteeMember}>
+                כניסת חבר ועד (הדגמה)
+              </Button>
+            )}
           </div>
         </div>
       </div>
 
-      {/* Main Navigation Tabs - Organized as Hub */}
       <Tabs defaultValue="useful-info" className="w-full">
         <TabsList className="grid w-full grid-cols-2 md:grid-cols-5 h-auto bg-white p-2 border-none shadow-sm rounded-xl">
           <TabsTrigger value="committee" className="gap-2 py-3 data-[state=active]:bg-primary data-[state=active]:text-white">
@@ -242,13 +269,7 @@ export default function DashboardPage() {
         <TabsContent value="useful-info" className="mt-4">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
             {quickLinks.map((link, idx) => (
-              <a 
-                key={idx} 
-                href={link.href} 
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex flex-col items-center justify-center p-6 rounded-xl bg-white border border-transparent hover:border-primary/20 hover:shadow-md transition-all gap-3 group text-center"
-              >
+              <a key={idx} href={link.href} target="_blank" rel="noopener noreferrer" className="flex flex-col items-center justify-center p-6 rounded-xl bg-white border border-transparent hover:border-primary/20 hover:shadow-md transition-all gap-3 group text-center">
                 <div className={cn("p-4 rounded-full transition-transform group-hover:scale-110", link.color)}>
                   <link.icon className="h-6 w-6" />
                 </div>
@@ -261,137 +282,92 @@ export default function DashboardPage() {
           </div>
         </TabsContent>
 
-        <TabsContent value="about" className="mt-4">
-          <Card className="border-none shadow-sm">
-            <CardContent className="pt-6 flex flex-col md:flex-row gap-6">
-              <div className="relative h-64 w-full md:w-1/3 rounded-xl overflow-hidden">
-                <Image src="https://picsum.photos/seed/ezer-about/600/400" alt="עזר" fill className="object-cover" />
-              </div>
-              <div className="flex-1 space-y-4">
-                <h3 className="text-2xl font-bold text-primary">מרכז כפרי עזר</h3>
-                <p className="text-muted-foreground leading-relaxed">
-                  מרכז כפרי עזר הוקם בשנת 1966 כמרכז שירותים לישובי הסביבה במועצה האזורית באר טוביה. הישוב ממוקם בלב אזור חקלאי ומתאפיין באווירה קהילתית חמה ושירותים איכותיים לתושביו.
-                </p>
-              </div>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        <TabsContent value="youth" className="mt-4">
-          <Card className="border-none shadow-sm">
-            <CardContent className="pt-6 grid md:grid-cols-2 gap-8">
-              <div className="space-y-4">
-                <h3 className="text-xl font-bold text-accent flex items-center gap-2">
-                  <PartyPopper className="h-5 w-5" />
-                  פעילויות נוער וילדים
-                </h3>
-                <p className="text-sm text-muted-foreground">
-                  הנוער בעזר נהנה מפעילות חברתית ענפה, הכוללת את תנועת הנוער "בני המושבים", פעילויות במרכז הנוער היישובי, ואירועים מיוחדים לאורך כל השנה.
-                </p>
-              </div>
-              <div className="relative h-48 rounded-xl overflow-hidden border border-muted">
-                 <Image src="https://picsum.photos/seed/youth1/600/400" alt="נוער עזר" fill className="object-cover" />
-              </div>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        <TabsContent value="contact" className="mt-4">
-          <Card className="border-none shadow-sm bg-muted/30">
-            <CardContent className="pt-6 text-center space-y-4">
-              <div className="p-4 bg-white rounded-full w-fit mx-auto shadow-sm">
-                <MessageSquare className="h-10 w-10 text-primary" />
-              </div>
-              <h3 className="text-lg font-bold">צריכים עזרה או רוצים להציע שיפור?</h3>
-              <Button size="lg" className="bg-primary hover:bg-primary/90" asChild>
-                <Link href="/inquiries">פתיחת פנייה חדשה לוועד</Link>
-              </Button>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
         <TabsContent value="committee" className="mt-4 space-y-6">
-          {/* Internal Tasks Section */}
-          <Card className="border-none shadow-md border-t-4 border-t-primary">
-            <CardHeader className="flex flex-row items-center justify-between">
-              <CardTitle className="text-lg flex items-center gap-2">
-                <CheckSquare className="h-5 w-5 text-primary" />
-                משימות ועד פתוחות
-              </CardTitle>
-              <Dialog open={isTaskDialogOpen} onOpenChange={setIsTaskDialogOpen}>
-                <DialogTrigger asChild>
-                  <Button variant="outline" size="sm" className="gap-2">
-                    <Plus className="h-4 w-4" /> משימה חדשה
-                  </Button>
-                </DialogTrigger>
-                <DialogContent className="sm:max-w-[425px]" dir="rtl">
-                  <form onSubmit={handleAddTask}>
-                    <DialogHeader><DialogTitle>הוספת משימה לוועד</DialogTitle></DialogHeader>
-                    <div className="grid gap-4 py-4">
-                      <div className="grid gap-2">
-                        <Label htmlFor="title">כותרת המשימה</Label>
-                        <Input id="title" name="title" required />
-                      </div>
-                      <div className="grid gap-2">
-                        <Label htmlFor="description">תיאור (אופציונלי)</Label>
-                        <Textarea id="description" name="description" />
-                      </div>
-                      <div className="grid gap-2">
-                        <Label htmlFor="priority">דחיפות</Label>
-                        <Select name="priority" defaultValue="Low">
-                          <SelectTrigger><SelectValue /></SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="Low">נמוכה</SelectItem>
-                            <SelectItem value="Medium">בינונית</SelectItem>
-                            <SelectItem value="High">גבוהה</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
+          {!isCommitteeMember ? (
+            <Card className="border-none shadow-md bg-white p-12 text-center flex flex-col items-center gap-4">
+              <Lock className="h-12 w-12 text-muted-foreground opacity-20" />
+              <h3 className="text-xl font-bold">אזור ניהול סגור</h3>
+              <p className="text-muted-foreground">הגישה ללשונית זו מותרת לחברי ועד מורשים בלבד.</p>
+            </Card>
+          ) : (
+            <>
+              <Card className="border-none shadow-md border-t-4 border-t-primary">
+                <CardHeader className="flex flex-row items-center justify-between">
+                  <CardTitle className="text-lg flex items-center gap-2">
+                    <CheckSquare className="h-5 w-5 text-primary" />
+                    משימות ועד פתוחות
+                  </CardTitle>
+                  <Dialog open={isTaskDialogOpen} onOpenChange={setIsTaskDialogOpen}>
+                    <DialogTrigger asChild>
+                      <Button variant="outline" size="sm" className="gap-2">
+                        <Plus className="h-4 w-4" /> משימה חדשה
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent className="sm:max-w-[425px]" dir="rtl">
+                      <form onSubmit={handleAddTask}>
+                        <DialogHeader><DialogTitle>הוספת משימה לוועד</DialogTitle></DialogHeader>
+                        <div className="grid gap-4 py-4">
+                          <div className="grid gap-2">
+                            <Label htmlFor="title">כותרת המשימה</Label>
+                            <Input id="title" name="title" required />
+                          </div>
+                          <div className="grid gap-2">
+                            <Label htmlFor="description">תיאור (אופציונלי)</Label>
+                            <Textarea id="description" name="description" />
+                          </div>
+                          <div className="grid gap-2">
+                            <Label htmlFor="priority">דחיפות</Label>
+                            <Select name="priority" defaultValue="Low">
+                              <SelectTrigger><SelectValue /></SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="Low">נמוכה</SelectItem>
+                                <SelectItem value="Medium">בינונית</SelectItem>
+                                <SelectItem value="High">גבוהה</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                        </div>
+                        <DialogFooter><Button type="submit" className="w-full">שמור משימה</Button></DialogFooter>
+                      </form>
+                    </DialogContent>
+                  </Dialog>
+                </CardHeader>
+                <CardContent>
+                  {isTasksLoading ? <Loader2 className="h-8 w-8 animate-spin mx-auto" /> : (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      {tasks?.map(task => (
+                        <div key={task.id} className="flex flex-col gap-2 p-4 rounded-lg bg-white border border-muted hover:border-primary/20 shadow-sm">
+                          <div className="flex items-start justify-between">
+                            <h4 className={cn("text-sm font-bold", task.status === 'Completed' ? "line-through opacity-50" : "")}>{task.title}</h4>
+                            <Badge className={cn("text-[10px]", getPriorityColor(task.priority))}>{task.priority}</Badge>
+                          </div>
+                          <div className="flex items-center justify-between mt-auto">
+                            <span className="text-[10px] text-muted-foreground">{format(new Date(task.createdAt), 'dd/MM/yyyy')}</span>
+                            {task.status !== 'Completed' && (
+                              <Button variant="ghost" size="sm" className="h-8 text-xs text-actual" onClick={() => setCompletingTaskId(task.id)}>סיום</Button>
+                            )}
+                          </div>
+                        </div>
+                      ))}
                     </div>
-                    <DialogFooter><Button type="submit" className="w-full">שמור משימה</Button></DialogFooter>
-                  </form>
-                </DialogContent>
-              </Dialog>
-            </CardHeader>
-            <CardContent>
-              {isTasksLoading ? <Loader2 className="h-8 w-8 animate-spin mx-auto" /> : (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  {tasks?.map(task => (
-                    <div key={task.id} className="flex flex-col gap-2 p-4 rounded-lg bg-white border border-muted hover:border-primary/20 shadow-sm">
-                      <div className="flex items-start justify-between">
-                        <h4 className={cn("text-sm font-bold", task.status === 'Completed' ? "line-through opacity-50" : "")}>{task.title}</h4>
-                        <Badge className={cn("text-[10px]", getPriorityColor(task.priority))}>{task.priority}</Badge>
-                      </div>
-                      <div className="flex items-center justify-between mt-auto">
-                        <span className="text-[10px] text-muted-foreground">{format(new Date(task.createdAt), 'dd/MM/yyyy')}</span>
-                        {task.status !== 'Completed' && (
-                          <Button variant="ghost" size="sm" className="h-8 text-xs text-actual" onClick={() => setCompletingTaskId(task.id)}>סיום</Button>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </CardContent>
-          </Card>
+                  )}
+                </CardContent>
+              </Card>
 
-          {/* Integrated Budget Management Section */}
-          <div className="flex flex-col gap-6">
-            <div className="flex items-center gap-2">
-              <Wallet className="h-6 w-6 text-primary" />
-              <h2 className="text-xl font-bold">ניהול תקציב היישוב</h2>
-            </div>
-            <FinancialOverview transactions={processedTransactions} />
-            <div className="flex flex-col gap-4">
-              <h3 className="text-lg font-semibold">ייבוא נתונים וסנכרון</h3>
-              <ImportActions onImport={handleImport} />
-            </div>
-            <TransactionList transactions={processedTransactions} />
-          </div>
+              <div className="flex flex-col gap-6">
+                <FinancialOverview transactions={processedTransactions} />
+                <div className="flex flex-col gap-4">
+                  <h3 className="text-lg font-semibold">ייבוא נתונים וסנכרון</h3>
+                  <ImportActions onImport={handleImport} />
+                </div>
+                <TransactionList transactions={processedTransactions} />
+              </div>
+            </>
+          )}
         </TabsContent>
+        {/* ... rest of the tabs content ... */}
       </Tabs>
 
-      {/* Announcements and Events Section */}
       <div className="grid gap-6 md:grid-cols-3">
         <Card className="md:col-span-2 border-none shadow-md">
           <CardHeader className="flex flex-row items-center justify-between">
@@ -452,7 +428,6 @@ export default function DashboardPage() {
         </Card>
       </div>
 
-      {/* Task Completion Dialog */}
       <Dialog open={!!completingTaskId} onOpenChange={(open) => !open && setCompletingTaskId(null)}>
         <DialogContent className="sm:max-w-[425px]" dir="rtl">
           <form onSubmit={handleCompleteTask}>

@@ -2,15 +2,54 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    /**
-     * Ezer Link Security Rules - DEBUG MODE
-     * פתיחת גישה מלאה לכל האוספים כדי לפתור שגיאות הרשאות עקשניות.
-     * עדכון כפוי אחרון: 2024-05-20 18:10 (זמן שרת)
-     */
+    // פונקציית עזר לבדיקה אם המשתמש הוא חבר ועד או מנהל
+    function isCommittee() {
+      return request.auth != null && 
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['CommunityLeader', 'Admin'];
+    }
+
+    // פרופיל משתמש - כל אחד יכול לקרוא את הפרופיל שלו, רק הוא יכול לכתוב לעצמו
+    match /users/{userId} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null && request.auth.uid == userId;
+    }
+
+    // משימות ועד - כולם יכולים לראות (או רק ועד, תלוי בהחלטה), רק ועד יכול לשנות
+    match /committee_tasks/{taskId} {
+      allow read: if request.auth != null;
+      allow write: if isCommittee();
+    }
+
+    // אירועים והודעות - כולם יכולים לקרוא, רק ועד יכול לנהל
+    match /events/{eventId} {
+      allow read: if true;
+      allow write: if isCommittee();
+    }
+
+    match /bulletin_board_posts/{postId} {
+      allow read: if true;
+      allow write: if isCommittee();
+    }
+
+    // נתונים פיננסיים - רק ועד יכול לראות ולנהל
+    match /financial_transactions/{id} {
+      allow read, write: if isCommittee();
+    }
     
-    match /{document=**} {
-      // אפשור קריאה וכתיבה לכל המשתמשים ללא הגבלה לצורך דיבאג
-      allow read, write: if true;
+    match /transaction_categories/{id} {
+      allow read: if request.auth != null;
+      allow write: if isCommittee();
+    }
+    
+    match /projected_incomes/{id} {
+      allow read, write: if isCommittee();
+    }
+
+    // פניות תושבים - תושב יכול ליצור וראות את שלו, ועד יכול לראות הכל
+    match /community_inquiries/{inquiryId} {
+      allow create: if request.auth != null;
+      allow read: if request.auth != null && (resource.data.submitterId == request.auth.uid || isCommittee());
+      allow update, delete: if isCommittee();
     }
   }
 }
