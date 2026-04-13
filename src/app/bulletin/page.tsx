@@ -50,6 +50,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
+import { format } from "date-fns";
 
 export default function BulletinBoardPage() {
   const { toast } = useToast();
@@ -319,12 +320,12 @@ export default function BulletinBoardPage() {
                 <div className="flex justify-between items-center mb-2">
                   <span className="text-[10px] text-muted-foreground font-medium flex items-center gap-1">
                     <Calendar className="h-3 w-3" />
-                    {new Date(item.postDate || '').toLocaleDateString('he-IL')}
+                    {format(new Date(item.postDate || ''), 'dd/MM/yyyy')}
                   </span>
                   {item.expirationDate && (
                     <span className="text-[10px] text-orange-600 font-bold flex items-center gap-1">
                       <Clock className="h-3 w-3" />
-                      בתוקף עד: {new Date(item.expirationDate).toLocaleDateString('he-IL')}
+                      בתוקף עד: {format(new Date(item.expirationDate), 'dd/MM/yyyy')}
                     </span>
                   )}
                 </div>

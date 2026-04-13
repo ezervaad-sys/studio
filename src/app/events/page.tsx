@@ -209,7 +209,7 @@ export default function EventsCalendarPage() {
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
                   <CalendarDays className="h-4 w-4 text-primary" />
                   <span className="font-medium">
-                    {format(new Date(event.startDate), "EEEE, d בMMMM", { locale: he })}
+                    {format(new Date(event.startDate), 'dd/MM/yyyy')}
                   </span>
                 </div>
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">

@@ -303,7 +303,7 @@ export default function DashboardPage() {
                     <p className="text-xs text-muted-foreground line-clamp-2 pr-8">{item.content}</p>
                     <div className="flex items-center justify-between mt-3">
                       <span className="text-[10px] text-muted-foreground">
-                        {new Date(item.postDate || '').toLocaleDateString('he-IL')}
+                        {format(new Date(item.postDate || ''), 'dd/MM/yyyy')}
                       </span>
                     </div>
                   </div>
@@ -397,7 +397,7 @@ export default function DashboardPage() {
                     <div className="flex items-center justify-between mt-1">
                       <span className="text-[9px] text-muted-foreground flex items-center gap-1">
                         <Clock className="h-2.5 w-2.5" />
-                        {new Date(task.createdAt).toLocaleDateString('he-IL')}
+                        {format(new Date(task.createdAt), 'dd/MM/yyyy')}
                       </span>
                       <div className="flex items-center gap-2">
                         <span className={cn("text-[9px] font-bold", task.status === 'Completed' ? "text-actual" : "text-primary")}>
