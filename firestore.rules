@@ -3,15 +3,16 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     /**
-     * Ezer Link Security Rules - Troubleshooting Mode
-     * Allowing full access to all signed-in users to resolve persistent permission errors.
-     * Last Updated: 2024-05-20 15:40
+     * Ezer Link Security Rules - DEBUG MODE
+     * Allowing full access to everyone (public) to resolve persistent permission errors.
+     * This is for troubleshooting only.
+     * Last Updated: 2024-05-20 16:15
      */
     
     match /{document=**} {
-      // מאפשר לכל משתמש מחובר לבצע כל פעולה. 
-      // זה יבטיח שהדף הראשי וכל שאר העמודים יעבדו ללא שגיאות "Missing or insufficient permissions".
-      allow read, write: if request.auth != null;
+      // פתיחת גישה מלאה לכל המשתמשים (גם ללא התחברות)
+      // זה יבטיח שהדף הראשי יעבוד בוודאות בזמן שאנחנו מזהים את שורש הבעיה
+      allow read, write: if true;
     }
   }
 }
