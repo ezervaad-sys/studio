@@ -87,6 +87,24 @@
       },
       "required": ["id", "title", "status", "priority", "createdAt"]
     },
+    "CommunityEvent": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "CommunityEvent",
+      "type": "object",
+      "description": "Represents a scheduled community event or activity.",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string", "description": "The name of the event." },
+        "description": { "type": "string", "description": "Detailed information about the event." },
+        "startDate": { "type": "string", "format": "date-time" },
+        "endDate": { "type": "string", "format": "date-time" },
+        "location": { "type": "string", "description": "Where the event takes place." },
+        "category": { "type": "string", "enum": ["Holiday", "Culture", "Meeting", "Youth", "General"] },
+        "authorId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "startDate", "category", "createdAt"]
+    },
     "TransactionCategory": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "TransactionCategory",
@@ -397,33 +415,17 @@
         }
       },
       {
-        "path": "/roles_admin/{userId}",
+        "path": "/events/{eventId}",
         "definition": {
-          "entityName": "User",
+          "entityName": "CommunityEvent",
           "schema": {
-            "$ref": "#/backend/entities/User"
+            "$ref": "#/backend/entities/CommunityEvent"
           },
-          "description": "Denormalized collection used for fast role-based authorization checks.",
+          "description": "Stores community events and activities.",
           "params": [
             {
-              "name": "userId",
-              "description": "The unique identifier of an administrator."
-            }
-          ]
-        }
-      },
-      {
-        "path": "/roles_community_leader/{userId}",
-        "definition": {
-          "entityName": "User",
-          "schema": {
-            "$ref": "#/backend/entities/User"
-          },
-          "description": "Denormalized collection used for fast role-based authorization checks.",
-          "params": [
-            {
-              "name": "userId",
-              "description": "The unique identifier of a community leader."
+              "name": "eventId",
+              "description": "The unique identifier for an event."
             }
           ]
         }

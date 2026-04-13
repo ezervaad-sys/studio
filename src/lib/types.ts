@@ -45,3 +45,15 @@ export interface CommitteeTask {
   completionNote?: string;
   createdAt: string;
 }
+
+export interface CommunityEvent {
+  id: string;
+  title: string;
+  description?: string;
+  startDate: string;
+  endDate?: string;
+  location?: string;
+  category: 'Holiday' | 'Culture' | 'Meeting' | 'Youth' | 'General';
+  authorId?: string;
+  createdAt: string;
+}

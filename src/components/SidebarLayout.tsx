@@ -9,8 +9,7 @@ import {
   Wallet,
   MessageSquare,
   Megaphone,
-  Menu,
-  ChevronRight,
+  CalendarDays,
   TrendingUp,
   Info,
 } from "lucide-react";
@@ -47,6 +46,11 @@ const navItems = [
     title: "הודעות",
     icon: Megaphone,
     href: "/bulletin",
+  },
+  {
+    title: "לוח אירועים",
+    icon: CalendarDays,
+    href: "/events",
   },
   {
     title: "פניות תושבים",

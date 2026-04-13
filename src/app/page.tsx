@@ -2,7 +2,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { Announcement, CommitteeTask } from "@/lib/types";
+import { Announcement, CommitteeTask, CommunityEvent } from "@/lib/types";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { 
   Megaphone, 
@@ -29,13 +29,14 @@ import {
   Clock,
   AlertCircle,
   Plus,
-  CheckCircle2
+  CheckCircle2,
+  CalendarDays
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { useCollection, useFirestore, useMemoFirebase, useUser, addDocumentNonBlocking, updateDocumentNonBlocking } from "@/firebase";
-import { collection, query, orderBy, limit, doc } from "firebase/firestore";
+import { collection, query, orderBy, limit, doc, where } from "firebase/firestore";
 import Image from "next/image";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 import {
@@ -58,6 +59,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
+import { format } from "date-fns";
+import { he } from "date-fns/locale";
 
 export default function DashboardPage() {
   const { toast } = useToast();
@@ -92,6 +95,18 @@ export default function DashboardPage() {
   }, [db, user]);
 
   const { data: tasks, isLoading: isTasksLoading } = useCollection<CommitteeTask>(tasksQuery);
+
+  // Upcoming Events Subscription
+  const eventsQuery = useMemoFirebase(() => {
+    if (!db || !user) return null;
+    return query(
+      collection(db, "events"),
+      orderBy("startDate", "asc"),
+      limit(3)
+    );
+  }, [db, user]);
+
+  const { data: events, isLoading: isEventsLoading } = useCollection<CommunityEvent>(eventsQuery);
 
   const announcements = useMemo(() => {
     if (!rawAnnouncements) return [];
@@ -408,29 +423,56 @@ export default function DashboardPage() {
         </Card>
       </div>
 
-      {/* Completion Dialog */}
-      <Dialog open={!!completingTaskId} onOpenChange={(open) => !open && setCompletingTaskId(null)}>
-        <DialogContent className="sm:max-w-[425px]" dir="rtl">
-          <form onSubmit={handleCompleteTask}>
-            <DialogHeader>
-              <DialogTitle>סיום משימה</DialogTitle>
-              <DialogDescription>סמן את המשימה כבוצעה והוסף הערה אם תרצה.</DialogDescription>
-            </DialogHeader>
-            <div className="grid gap-4 py-4">
-              <div className="grid gap-2">
-                <Label htmlFor="completionNote">הערת סיום (אופציונלי)</Label>
-                <Textarea id="completionNote" name="completionNote" placeholder="למשל: בוצע על ידי קבלן חיצוני, הכל תקין." />
+      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+        {/* Upcoming Events Dashboard Widget */}
+        <Card className="border-none shadow-md">
+          <CardHeader className="flex flex-row items-center justify-between">
+            <CardTitle className="flex items-center gap-2 text-lg">
+              <CalendarDays className="h-5 w-5 text-accent" />
+              אירועים קרובים
+            </CardTitle>
+            <Button variant="ghost" size="sm" asChild>
+              <Link href="/events" className="flex items-center">
+                ללוח המלא <ChevronLeft className="mr-1 h-4 w-4" />
+              </Link>
+            </Button>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {isEventsLoading ? (
+              <div className="flex justify-center py-4">
+                <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
               </div>
-            </div>
-            <DialogFooter>
-              <Button type="submit" className="w-full bg-actual hover:bg-actual/90 text-white">סימון כמשימה שבוצעה</Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+            ) : !events || events.length === 0 ? (
+              <p className="text-center py-4 text-muted-foreground text-xs">אין אירועים קרובים.</p>
+            ) : (
+              <div className="space-y-4">
+                {events.map((event) => (
+                  <div key={event.id} className="flex gap-4 p-3 rounded-lg hover:bg-muted/30 transition-colors border border-transparent hover:border-muted-foreground/10">
+                    <div className="flex flex-col items-center justify-center bg-primary/10 text-primary rounded-md min-w-[50px] p-2 h-fit">
+                      <span className="text-[10px] font-bold">{format(new Date(event.startDate), "MMM", { locale: he })}</span>
+                      <span className="text-xl font-black">{format(new Date(event.startDate), "d")}</span>
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <h4 className="text-sm font-bold leading-tight">{event.title}</h4>
+                      <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
+                        <Clock className="h-3 w-3" />
+                        <span>{format(new Date(event.startDate), "HH:mm")}</span>
+                        {event.location && (
+                          <>
+                            <span className="mx-1">•</span>
+                            <MapPin className="h-3 w-3" />
+                            <span className="truncate max-w-[100px]">{event.location}</span>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
 
-      {/* Stats and Info */}
-      <div className="grid gap-6 md:grid-cols-3">
         <Card className="border-none shadow-md">
           <CardHeader>
             <CardTitle className="text-lg">סטטוס פניות תושבים</CardTitle>
@@ -455,7 +497,7 @@ export default function DashboardPage() {
           </CardContent>
         </Card>
 
-        <Card className="border-none shadow-md bg-accent text-accent-foreground overflow-hidden relative col-span-1 md:col-span-2">
+        <Card className="border-none shadow-md bg-accent text-accent-foreground overflow-hidden relative">
              <CardHeader className="relative z-10">
                <CardTitle className="text-lg flex items-center gap-2">
                  <AlertCircle className="h-5 w-5" />
@@ -463,7 +505,7 @@ export default function DashboardPage() {
                </CardTitle>
              </CardHeader>
              <CardContent className="relative z-10">
-               <p className="text-sm opacity-90 mb-6">כל מה שצריך לדעת על שירותי המועצה, חירום וקישורים חשובים במקום אחד. המידע מעודכן באופן שוטף עבור תושבי מרכז כפרי עזר.</p>
+               <p className="text-sm opacity-90 mb-6">כל מה שצריך לדעת על שירותי המועצה, חירום וקישורים חשובים במקום אחד.</p>
                <Button variant="secondary" size="lg" className="w-fit px-8 text-sm font-bold" asChild>
                  <Link href="/useful-info">לכל המידע המלא</Link>
                </Button>
@@ -471,6 +513,27 @@ export default function DashboardPage() {
              <div className="absolute -right-10 -bottom-10 h-40 w-40 bg-white/10 rounded-full blur-3xl" />
         </Card>
       </div>
+
+      {/* Completion Dialog */}
+      <Dialog open={!!completingTaskId} onOpenChange={(open) => !open && setCompletingTaskId(null)}>
+        <DialogContent className="sm:max-w-[425px]" dir="rtl">
+          <form onSubmit={handleCompleteTask}>
+            <DialogHeader>
+              <DialogTitle>סיום משימה</DialogTitle>
+              <DialogDescription>סמן את המשימה כבוצעה והוסף הערה אם תרצה.</DialogDescription>
+            </DialogHeader>
+            <div className="grid gap-4 py-4">
+              <div className="grid gap-2">
+                <Label htmlFor="completionNote">הערת סיום (אופציונלי)</Label>
+                <Textarea id="completionNote" name="completionNote" placeholder="למשל: בוצע על ידי קבלן חיצוני, הכל תקין." />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button type="submit" className="w-full bg-actual hover:bg-actual/90 text-white">סימון כמשימה שבוצעה</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
