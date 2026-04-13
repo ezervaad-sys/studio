@@ -27,13 +27,14 @@ import {
   Lock,
   CheckSquare,
   Clock,
-  AlertCircle
+  AlertCircle,
+  Plus
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
-import { useCollection, useFirestore, useMemoFirebase, useUser } from "@/firebase";
-import { collection, query, orderBy, limit, where } from "firebase/firestore";
+import { useCollection, useFirestore, useMemoFirebase, useUser, addDocumentNonBlocking } from "@/firebase";
+import { collection, query, orderBy, limit } from "firebase/firestore";
 import Image from "next/image";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 import {
@@ -42,11 +43,27 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import { Badge } from "@/components/ui/badge";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useToast } from "@/hooks/use-toast";
 
 export default function DashboardPage() {
+  const { toast } = useToast();
   const db = useFirestore();
   const { user } = useUser();
   const [isLinksOpen, setIsLinksOpen] = useState(false);
+  const [isTaskDialogOpen, setIsTaskDialogOpen] = useState(false);
 
   const logoImage = PlaceHolderImages.find(img => img.id === 'ezer-logo');
 
@@ -56,13 +73,13 @@ export default function DashboardPage() {
     return query(
       collection(db, "bulletin_board_posts"), 
       orderBy("postDate", "desc"),
-      limit(10)
+      limit(4)
     );
   }, [db, user]);
 
   const { data: rawAnnouncements, isLoading: isAnnouncementsLoading } = useCollection<Announcement>(announcementsQuery);
 
-  // Firestore Tasks Subscription (Simplified to rule out index issues)
+  // Firestore Tasks Subscription
   const tasksQuery = useMemoFirebase(() => {
     if (!db || !user) return null;
     return query(
@@ -76,15 +93,7 @@ export default function DashboardPage() {
 
   const announcements = useMemo(() => {
     if (!rawAnnouncements) return [];
-    const now = new Date();
-    return rawAnnouncements.filter(item => {
-      if (item.expirationDate) {
-        const expiration = new Date(item.expirationDate);
-        const cleanupTime = new Date(expiration.getTime() + 24 * 60 * 60 * 1000);
-        if (now > cleanupTime) return false;
-      }
-      return true;
-    }).slice(0, 4);
+    return rawAnnouncements;
   }, [rawAnnouncements]);
 
   const getCategoryIcon = (item: Announcement) => {
@@ -121,6 +130,27 @@ export default function DashboardPage() {
     }
   };
 
+  const handleAddTask = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!db) return;
+
+    const formData = new FormData(e.currentTarget);
+    const newTask = {
+      title: formData.get("title") as string,
+      description: formData.get("description") as string,
+      priority: formData.get("priority") as any,
+      status: "Open",
+      createdAt: new Date().toISOString(),
+    };
+
+    addDocumentNonBlocking(collection(db, "committee_tasks"), newTask);
+    setIsTaskDialogOpen(false);
+    toast({
+      title: "משימה התווספה",
+      description: "המשימה נשמרה בהצלחה ברשימת המטלות של הוועד.",
+    });
+  };
+
   const quickLinks = [
     { title: "מוקד המועצה (106)", icon: Phone, href: "tel:088509106", color: "bg-blue-50 text-blue-600", description: "דיווח על תקלות וקבלת מידע 24/7" },
     { title: "פתיחת קריאה במוקד", icon: ClipboardList, href: "https://www.beer-tuvia.org.il/331/", color: "bg-green-50 text-green-600", description: "מערכת הפניות הדיגיטלית של המועצה" },
@@ -131,7 +161,7 @@ export default function DashboardPage() {
   return (
     <div className="flex flex-col gap-8" dir="rtl">
       {/* Hero Section */}
-      <div className="relative overflow-hidden rounded-2xl bg-white p-8 border-none">
+      <div className="relative overflow-hidden rounded-2xl bg-white p-8 border-none shadow-sm">
         <div className="relative z-10 flex flex-col md:flex-row items-center gap-8">
           <div className="relative h-48 w-72 shrink-0">
             <Image 
@@ -153,21 +183,12 @@ export default function DashboardPage() {
             </p>
           </div>
         </div>
-        <div className="absolute -left-20 -top-20 h-64 w-64 rounded-full bg-primary/5 blur-3xl" />
-        <div className="absolute -right-20 -bottom-20 h-64 w-64 rounded-full bg-accent/5 blur-3xl" />
       </div>
 
       {/* Useful Info Collapsible Section */}
-      <Collapsible
-        open={isLinksOpen}
-        onOpenChange={setIsLinksOpen}
-        className="w-full space-y-2"
-      >
+      <Collapsible open={isLinksOpen} onOpenChange={setIsLinksOpen} className="w-full space-y-2">
         <CollapsibleTrigger asChild>
-          <Button 
-            variant="outline" 
-            className="w-full flex items-center justify-between p-6 h-auto bg-white hover:bg-muted/10 border-none shadow-sm rounded-xl transition-all"
-          >
+          <Button variant="outline" className="w-full flex items-center justify-between p-6 h-auto bg-white hover:bg-muted/10 border-none shadow-sm rounded-xl transition-all">
             <div className="flex items-center gap-3">
               <div className="p-2 rounded-lg bg-accent/10 text-accent">
                 <Info className="h-6 w-6" />
@@ -228,13 +249,7 @@ export default function DashboardPage() {
             ) : (
               <div className="grid gap-4">
                 {announcements.map((item) => (
-                  <div 
-                    key={item.id} 
-                    className={cn(
-                      "p-4 rounded-lg border-r-4 transition-all relative group overflow-hidden",
-                      item.urgent ? "bg-red-50 border-expense" : "bg-muted/30 border-primary/40 hover:bg-muted/50"
-                    )}
-                  >
+                  <div key={item.id} className={cn("p-4 rounded-lg border-r-4 transition-all relative group", item.urgent ? "bg-red-50 border-expense" : "bg-muted/30 border-primary/40 hover:bg-muted/50")}>
                     <div className="flex justify-between items-start mb-2">
                       <div className="flex items-center gap-2">
                         <span className={cn("p-1.5 rounded-md", getCategoryColor(item.category))}>
@@ -262,14 +277,53 @@ export default function DashboardPage() {
           </CardContent>
         </Card>
 
-        {/* Committee Tasks Section - Only visible to committee/admin logically but visible here for demonstration */}
+        {/* Committee Tasks Section */}
         <Card className="border-none shadow-md border-t-4 border-t-primary">
           <CardHeader className="flex flex-row items-center justify-between space-y-0">
             <CardTitle className="text-lg flex items-center gap-2">
               <Lock className="h-4 w-4 text-primary" />
               אזור ועד - משימות
             </CardTitle>
-            <Badge variant="outline" className="text-[10px] bg-primary/5 text-primary">ניהול פנימי</Badge>
+            
+            <Dialog open={isTaskDialogOpen} onOpenChange={setIsTaskDialogOpen}>
+              <DialogTrigger asChild>
+                <Button variant="outline" size="icon" className="h-8 w-8 rounded-full border-primary text-primary">
+                  <Plus className="h-4 w-4" />
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="sm:max-w-[425px]" dir="rtl">
+                <form onSubmit={handleAddTask}>
+                  <DialogHeader>
+                    <DialogTitle>הוספת משימה לוועד</DialogTitle>
+                    <DialogDescription>הזן משימה חדשה לטיפול פנימי של הוועד.</DialogDescription>
+                  </DialogHeader>
+                  <div className="grid gap-4 py-4">
+                    <div className="grid gap-2">
+                      <Label htmlFor="title">כותרת המשימה</Label>
+                      <Input id="title" name="title" placeholder="למשל: הזמנת קבלן גיזום" required />
+                    </div>
+                    <div className="grid gap-2">
+                      <Label htmlFor="description">תיאור</Label>
+                      <Textarea id="description" name="description" placeholder="פרטים נוספים..." required />
+                    </div>
+                    <div className="grid gap-2">
+                      <Label htmlFor="priority">דחיפות</Label>
+                      <Select name="priority" defaultValue="Low">
+                        <SelectTrigger><SelectValue placeholder="בחר דחיפות" /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="Low">נמוכה</SelectItem>
+                          <SelectItem value="Medium">בינונית</SelectItem>
+                          <SelectItem value="High">גבוהה</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                  <DialogFooter>
+                    <Button type="submit" className="w-full">שמור משימה</Button>
+                  </DialogFooter>
+                </form>
+              </DialogContent>
+            </Dialog>
           </CardHeader>
           <CardContent>
             {isTasksLoading ? (
@@ -305,10 +359,6 @@ export default function DashboardPage() {
                 ))}
               </div>
             )}
-            <Button variant="ghost" size="sm" className="w-full mt-4 text-[10px] gap-2 h-8" disabled>
-              ניהול משימות מלא
-              <ChevronLeft className="h-3 w-3" />
-            </Button>
           </CardContent>
         </Card>
       </div>
@@ -328,20 +378,6 @@ export default function DashboardPage() {
                  <div className="absolute inset-0 flex flex-col items-center justify-center">
                    <span className="text-2xl font-bold">12</span>
                    <span className="text-[10px] text-muted-foreground">פניות החודש</span>
-                 </div>
-               </div>
-               <div className="grid grid-cols-3 gap-2 w-full text-center text-[10px]">
-                 <div>
-                   <span className="block font-bold text-expense">4</span>
-                   <span className="text-muted-foreground">פתוחות</span>
-                 </div>
-                 <div>
-                   <span className="block font-bold text-projected">2</span>
-                   <span className="text-muted-foreground">בטיפול</span>
-                 </div>
-                 <div>
-                   <span className="block font-bold text-actual">6</span>
-                   <span className="text-muted-foreground">סגורות</span>
                  </div>
                </div>
                <Button variant="outline" className="mt-6 w-full text-xs gap-2" asChild>
