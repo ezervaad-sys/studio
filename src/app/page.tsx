@@ -239,6 +239,7 @@ export default function DashboardPage() {
             <span className="hidden sm:inline">פנייה לוועד</span>
             <span className="sm:hidden">פנייה</span>
           </TabsTrigger>
+          {/* משימת ועד בצד שמאל - בסוף הרשימה ב-RTL */}
           <TabsTrigger value="committee" className="gap-2 py-3 data-[state=active]:bg-primary data-[state=active]:text-white border-r md:border-r-slate-100">
             <Lock className="h-4 w-4" />
             <span className="hidden sm:inline">מידע לשימוש הוועד</span>
