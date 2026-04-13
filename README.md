@@ -1,14 +1,14 @@
-# עזר קישור - ניהול מרכז כפרי עזר
+# Ezer Link - Rural Center Management System
 
-מערכת דיגיטלית לניהול קהילה ותקציב עבור מרכז כפרי עזר.
+A digital community and budget management platform for the Ezer Rural Center.
 
-## 🚀 איך להעלות את האפליקציה לאוויר (Deployment)
+## 🚀 How to Deploy (Live on the Internet)
 
-האפליקציה בנויה לעבודה עם **Firebase App Hosting**, המאפשר פריסה מהירה ישירות מ-GitHub.
+This application is built to work seamlessly with **Firebase App Hosting**, which allows for fast deployment directly from GitHub.
 
-### שלב 1: העלאת הקוד ל-GitHub
-1. צרו מאגר (Repository) חדש ב-GitHub.
-2. העלו את הקוד שלכם למאגר:
+### Step 1: Push your code to GitHub
+1. Create a new repository on [GitHub](https://github.com/).
+2. Initialize and push your code:
    ```bash
    git init
    git add .
@@ -17,26 +17,26 @@
    git push -u origin main
    ```
 
-### שלב 2: הגדרה ב-Firebase Console
-1. היכנסו ל-[Firebase Console](https://console.firebase.google.com/).
-2. בחרו בפרויקט שלכם.
-3. בתפריט הצדדי, תחת "Build", בחרו ב-**App Hosting**.
-4. לחצו על "Get Started" וחברו את חשבון ה-GitHub שלכם.
-5. בחרו את המאגר שיצרתם ואת הענף (branch) הראשי (`main`).
-6. הגדירו שם ל-Backend שלכם והמשיכו בתהליך.
+### Step 2: Set up Firebase App Hosting
+1. Go to the [Firebase Console](https://console.firebase.google.com/).
+2. Select your project.
+3. In the left menu, under "Build", select **App Hosting**.
+4. Click "Get Started" and connect your GitHub account.
+5. Select the repository you just created and the `main` branch.
+6. Configure your Backend name and complete the setup.
 
-### שלב 3: הגדרת מפתחות סודיים (Secrets)
-כדי שהבינה המלאכותית (Genkit/Gemini) תעבוד בשרת, עליכם להגדיר את ה-API Key:
-1. בתוך דף ה-App Hosting ב-Firebase Console, עברו ללשונית **Settings**.
-2. תחת סעיף **Environment variables**, הוסיפו משתנה חדש:
+### Step 3: Configure Secrets (Environment Variables)
+For the AI (Genkit/Gemini) features to work in the live environment, you must set your API key:
+1. In the App Hosting dashboard in the Firebase Console, go to the **Settings** tab.
+2. Under the **Environment variables** section, add a new variable:
    - **Key:** `GEMINI_API_KEY`
-   - **Value:** המפתח שלכם (ניתן להשיג ב-Google AI Studio).
-3. Firebase ישמור את המפתח בצורה מאובטחת ב-Cloud Secret Manager.
+   - **Value:** Your Gemini API key (get it from [Google AI Studio](https://aistudio.google.com/)).
+3. Firebase will securely store this using Cloud Secret Manager.
 
-### שלב 4: צפייה באתר
-לאחר סיום תהליך הבנייה (Build), Firebase יספק לכם כתובת URL (למשל `https://your-app.web.app`). האתר כעת באוויר ונגיש לכולם!
+### Step 4: Access your Site
+Once the build process is complete, Firebase will provide a public URL (e.g., `https://your-app.web.app`). Your site is now live!
 
-## 🛠 טכנולוגיות
+## 🛠 Tech Stack
 - **Framework:** Next.js 15 (App Router)
 - **Database:** Firebase Firestore
 - **Auth:** Firebase Authentication
