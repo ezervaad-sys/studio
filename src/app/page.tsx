@@ -28,7 +28,9 @@ import {
   Users,
   Home,
   MessageSquare,
-  Wallet
+  Terminal,
+  ExternalLink,
+  Code
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
@@ -290,6 +292,39 @@ export default function DashboardPage() {
             </Card>
           ) : (
             <>
+              {/* Deployment Help Section for Admin */}
+              <Card className="border-none shadow-md bg-accent/5 border-r-4 border-accent">
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-base flex items-center gap-2">
+                    <Terminal className="h-4 w-4" />
+                    מדריך פריסה לרשת (Deployment)
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <p className="text-xs text-muted-foreground">כדי להעלות את האתר, פתח את ה-<b>Terminal</b> (למטה) והרצץ את הפקודות הבאות:</p>
+                  <div className="bg-zinc-950 p-4 rounded-lg font-mono text-[10px] text-zinc-300 space-y-2 overflow-x-auto" dir="ltr">
+                    <div>git init</div>
+                    <div>git add .</div>
+                    <div>git commit -m "update dashboard"</div>
+                    <div className="text-zinc-500 italic"># החלף את הכתובת הבאה בכתובת שקיבלת מ-GitHub</div>
+                    <div>git remote add origin https://github.com/USER/REPO.git</div>
+                    <div>git push -u origin main</div>
+                  </div>
+                  <div className="flex gap-4">
+                    <Button variant="outline" size="sm" className="gap-2 text-[10px]" asChild>
+                      <a href="https://github.com/new" target="_blank" rel="noopener noreferrer">
+                        <Plus className="h-3 w-3" /> יצירת פרויקט ב-GitHub
+                      </a>
+                    </Button>
+                    <Button variant="outline" size="sm" className="gap-2 text-[10px]" asChild>
+                      <a href="https://console.firebase.google.com/" target="_blank" rel="noopener noreferrer">
+                        <ExternalLink className="h-3 w-3" /> מעבר ל-Firebase Console
+                      </a>
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+
               <Card className="border-none shadow-md border-t-4 border-t-primary">
                 <CardHeader className="flex flex-row items-center justify-between">
                   <CardTitle className="text-lg flex items-center gap-2">

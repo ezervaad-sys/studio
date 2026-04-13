@@ -12,29 +12,29 @@ This application is built to work seamlessly with **Firebase App Hosting**, whic
 3. Give it a name (e.g., `ezer-link`), set it to **Public** or **Private**, and click **Create repository**.
 4. Copy the **Repository URL** (it looks like `https://github.com/your-username/ezer-link.git`).
 
-### Step 2: Push your code from your computer
-Open your terminal (Command Prompt or Terminal) in the root folder of this project and run these commands:
+### Step 2: Push your code
+If you are working in the **Web Editor (Firebase Studio)**:
+1. Open the **Terminal** tab at the bottom of the screen.
+2. Run these commands:
 
-1. **Initialize Git:**
-   ```bash
-   git init
-   ```
-2. **Add all files:**
-   ```bash
-   git add .
-   ```
-3. **Save the changes (Commit):**
-   ```bash
-   git commit -m "initial deployment"
-   ```
-4. **Link to GitHub:** (Replace `<your-repo-url>` with the URL you copied in Step 1)
-   ```bash
-   git remote add origin <your-repo-url>
-   ```
-5. **Push the code:**
-   ```bash
-   git push -u origin main
-   ```
+```bash
+# Initialize Git
+git init
+
+# Add all files
+git add .
+
+# Save the changes
+git commit -m "initial deployment"
+
+# Link to GitHub (Replace <your-repo-url> with the URL from Step 1)
+git remote add origin <your-repo-url>
+
+# Push the code
+git push -u origin main
+```
+
+*Note: You may be asked to authenticate with your GitHub account.*
 
 ### Step 3: Set up Firebase App Hosting
 1. Go to the [Firebase Console](https://console.firebase.google.com/).
