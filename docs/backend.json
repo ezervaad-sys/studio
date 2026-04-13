@@ -76,6 +76,10 @@
           "enum": ["Low", "Medium", "High"],
           "description": "The urgency of the task."
         },
+        "completionNote": {
+          "type": "string",
+          "description": "Optional note added when the task is marked as completed."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time"

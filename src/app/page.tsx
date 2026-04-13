@@ -28,13 +28,14 @@ import {
   CheckSquare,
   Clock,
   AlertCircle,
-  Plus
+  Plus,
+  CheckCircle2
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
-import { useCollection, useFirestore, useMemoFirebase, useUser, addDocumentNonBlocking } from "@/firebase";
-import { collection, query, orderBy, limit } from "firebase/firestore";
+import { useCollection, useFirestore, useMemoFirebase, useUser, addDocumentNonBlocking, updateDocumentNonBlocking } from "@/firebase";
+import { collection, query, orderBy, limit, doc } from "firebase/firestore";
 import Image from "next/image";
 import { PlaceHolderImages } from "@/lib/placeholder-images";
 import {
@@ -64,6 +65,7 @@ export default function DashboardPage() {
   const { user } = useUser();
   const [isLinksOpen, setIsLinksOpen] = useState(false);
   const [isTaskDialogOpen, setIsTaskDialogOpen] = useState(false);
+  const [completingTaskId, setCompletingTaskId] = useState<string | null>(null);
 
   const logoImage = PlaceHolderImages.find(img => img.id === 'ezer-logo');
 
@@ -137,7 +139,7 @@ export default function DashboardPage() {
     const formData = new FormData(e.currentTarget);
     const newTask = {
       title: formData.get("title") as string,
-      description: formData.get("description") as string,
+      description: formData.get("description") as string || "",
       priority: formData.get("priority") as any,
       status: "Open",
       createdAt: new Date().toISOString(),
@@ -148,6 +150,25 @@ export default function DashboardPage() {
     toast({
       title: "משימה התווספה",
       description: "המשימה נשמרה בהצלחה ברשימת המטלות של הוועד.",
+    });
+  };
+
+  const handleCompleteTask = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!db || !completingTaskId) return;
+
+    const formData = new FormData(e.currentTarget);
+    const completionNote = formData.get("completionNote") as string;
+
+    updateDocumentNonBlocking(doc(db, "committee_tasks", completingTaskId), {
+      status: "Completed",
+      completionNote: completionNote || ""
+    });
+
+    setCompletingTaskId(null);
+    toast({
+      title: "המשימה הושלמה",
+      description: "סטטוס המשימה עודכן ל'הושלם'.",
     });
   };
 
@@ -303,8 +324,8 @@ export default function DashboardPage() {
                       <Input id="title" name="title" placeholder="למשל: הזמנת קבלן גיזום" required />
                     </div>
                     <div className="grid gap-2">
-                      <Label htmlFor="description">תיאור</Label>
-                      <Textarea id="description" name="description" placeholder="פרטים נוספים..." required />
+                      <Label htmlFor="description">תיאור (אופציונלי)</Label>
+                      <Textarea id="description" name="description" placeholder="פרטים נוספים..." />
                     </div>
                     <div className="grid gap-2">
                       <Label htmlFor="priority">דחיפות</Label>
@@ -338,22 +359,46 @@ export default function DashboardPage() {
             ) : (
               <div className="space-y-3">
                 {tasks.map((task) => (
-                  <div key={task.id} className="flex flex-col gap-1.5 p-3 rounded-lg bg-muted/20 border border-transparent hover:border-muted-foreground/10 transition-colors">
+                  <div key={task.id} className="group flex flex-col gap-1.5 p-3 rounded-lg bg-muted/20 border border-transparent hover:border-muted-foreground/10 transition-colors relative">
                     <div className="flex items-start justify-between gap-2">
-                      <h4 className="text-xs font-bold leading-tight">{task.title}</h4>
+                      <h4 className={cn("text-xs font-bold leading-tight", task.status === 'Completed' ? "line-through opacity-50" : "")}>
+                        {task.title}
+                      </h4>
                       <Badge className={cn("text-[8px] px-1.5 py-0", getPriorityColor(task.priority))}>
                         {task.priority === 'High' ? 'דחוף' : task.priority === 'Medium' ? 'בינוני' : 'נמוך'}
                       </Badge>
                     </div>
-                    <p className="text-[10px] text-muted-foreground line-clamp-2">{task.description}</p>
+                    {task.description && (
+                      <p className={cn("text-[10px] text-muted-foreground line-clamp-2", task.status === 'Completed' ? "opacity-50" : "")}>
+                        {task.description}
+                      </p>
+                    )}
+                    {task.status === 'Completed' && task.completionNote && (
+                      <div className="mt-1 p-1.5 rounded bg-actual/10 border border-actual/20 flex items-start gap-1.5">
+                        <CheckCircle2 className="h-2.5 w-2.5 text-actual shrink-0 mt-0.5" />
+                        <p className="text-[9px] text-actual italic font-medium leading-tight">"{task.completionNote}"</p>
+                      </div>
+                    )}
                     <div className="flex items-center justify-between mt-1">
                       <span className="text-[9px] text-muted-foreground flex items-center gap-1">
                         <Clock className="h-2.5 w-2.5" />
                         {new Date(task.createdAt).toLocaleDateString('he-IL')}
                       </span>
-                      <span className="text-[9px] font-medium text-primary">
-                        {task.status === 'Open' ? 'ממתין' : 'בטיפול'}
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <span className={cn("text-[9px] font-bold", task.status === 'Completed' ? "text-actual" : "text-primary")}>
+                          {task.status === 'Open' ? 'ממתין' : task.status === 'Completed' ? 'הושלם' : 'בטיפול'}
+                        </span>
+                        {task.status !== 'Completed' && (
+                          <Button 
+                            variant="ghost" 
+                            size="icon" 
+                            className="h-6 w-6 text-actual hover:bg-actual/10 opacity-0 group-hover:opacity-100 transition-opacity"
+                            onClick={() => setCompletingTaskId(task.id)}
+                          >
+                            <CheckCircle2 className="h-4 w-4" />
+                          </Button>
+                        )}
+                      </div>
                     </div>
                   </div>
                 ))}
@@ -362,6 +407,27 @@ export default function DashboardPage() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Completion Dialog */}
+      <Dialog open={!!completingTaskId} onOpenChange={(open) => !open && setCompletingTaskId(null)}>
+        <DialogContent className="sm:max-w-[425px]" dir="rtl">
+          <form onSubmit={handleCompleteTask}>
+            <DialogHeader>
+              <DialogTitle>סיום משימה</DialogTitle>
+              <DialogDescription>סמן את המשימה כבוצעה והוסף הערה אם תרצה.</DialogDescription>
+            </DialogHeader>
+            <div className="grid gap-4 py-4">
+              <div className="grid gap-2">
+                <Label htmlFor="completionNote">הערת סיום (אופציונלי)</Label>
+                <Textarea id="completionNote" name="completionNote" placeholder="למשל: בוצע על ידי קבלן חיצוני, הכל תקין." />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button type="submit" className="w-full bg-actual hover:bg-actual/90 text-white">סימון כמשימה שבוצעה</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       {/* Stats and Info */}
       <div className="grid gap-6 md:grid-cols-3">

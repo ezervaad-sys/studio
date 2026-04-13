@@ -39,8 +39,9 @@ export interface Inquiry {
 export interface CommitteeTask {
   id: string;
   title: string;
-  description: string;
+  description?: string;
   status: 'Open' | 'InProgress' | 'Completed';
   priority: 'Low' | 'Medium' | 'High';
+  completionNote?: string;
   createdAt: string;
 }
