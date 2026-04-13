@@ -305,7 +305,7 @@ export default function DashboardPage() {
                 <ul className="space-y-2">
                   <li className="flex items-center gap-2 text-sm">
                     <CheckCircle2 className="h-4 w-4 text-green-500" />
-                    פעולות תנועה: ימי שלישי ושבת
+                    פעולה תנועתית: ימי שלישי ושבת
                   </li>
                   <li className="flex items-center gap-2 text-sm">
                     <CheckCircle2 className="h-4 w-4 text-green-500" />
