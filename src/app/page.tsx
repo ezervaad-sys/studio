@@ -227,7 +227,7 @@ export default function DashboardPage() {
           <TabsTrigger value="about" className="gap-2 py-3 data-[state=active]:bg-primary data-[state=active]:text-white">
             <Home className="h-4 w-4" />
             <span className="hidden sm:inline">על היישוב</span>
-            <span className="sm:hidden">על הישוב</span>
+            <span className="sm:hidden">אודות</span>
           </TabsTrigger>
           <TabsTrigger value="youth" className="gap-2 py-3 data-[state=active]:bg-primary data-[state=active]:text-white">
             <Users className="h-4 w-4" />
@@ -239,7 +239,7 @@ export default function DashboardPage() {
             <span className="hidden sm:inline">פנייה לוועד</span>
             <span className="sm:hidden">פנייה</span>
           </TabsTrigger>
-          <TabsTrigger value="committee" className="gap-2 py-3 data-[state=active]:bg-primary data-[state=active]:text-white">
+          <TabsTrigger value="committee" className="gap-2 py-3 data-[state=active]:bg-primary data-[state=active]:text-white border-r md:border-r-slate-100">
             <Lock className="h-4 w-4" />
             <span className="hidden sm:inline">מידע לשימוש הוועד</span>
             <span className="sm:hidden">ועד</span>
@@ -423,6 +423,11 @@ export default function DashboardPage() {
                           </Button>
                         )}
                       </div>
+                      {task.status === 'Completed' && task.completionNote && (
+                        <p className="text-[10px] text-muted-foreground mt-1 italic border-r-2 border-muted pr-2">
+                          הערה: {task.completionNote}
+                        </p>
+                      )}
                     </div>
                   ))}
                 </div>
