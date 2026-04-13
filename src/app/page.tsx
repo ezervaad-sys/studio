@@ -80,7 +80,7 @@ export default function DashboardPage() {
   const [isTaskDialogOpen, setIsTaskDialogOpen] = useState(false);
   const [completingTaskId, setCompletingTaskId] = useState<string | null>(null);
 
-  // Profile hook to check role
+  // Identity logic: Fetch profile and check role
   const profileRef = useMemoFirebase(() => user ? doc(db, 'users', user.uid) : null, [db, user]);
   const { data: profile } = useDoc(profileRef);
   const isCommitteeMember = profile?.role === 'CommunityLeader' || profile?.role === 'Admin';
@@ -188,7 +188,6 @@ export default function DashboardPage() {
     toast({ title: "המשימה הושלמה", description: "סטטוס המשימה עודכן ל'הושלם'." });
   };
 
-  // Function to simulate becoming a committee member for the prototype
   const handleBecomeCommitteeMember = () => {
     if (!user || !db) return;
     setDocumentNonBlocking(doc(db, 'users', user.uid), {
@@ -365,7 +364,93 @@ export default function DashboardPage() {
             </>
           )}
         </TabsContent>
-        {/* ... rest of the tabs content ... */}
+
+        <TabsContent value="contact" className="mt-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+             <Card className="border-none shadow-md">
+                <CardHeader>
+                  <CardTitle className="text-xl font-bold">פנייה ישירה לוועד</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <form className="space-y-4">
+                    <div className="grid gap-2">
+                      <Label htmlFor="subject">נושא הפנייה</Label>
+                      <Input id="subject" placeholder="למשל: תלונה על רעש, הצעת ייעול" />
+                    </div>
+                    <div className="grid gap-2">
+                      <Label htmlFor="msg">תוכן הפנייה</Label>
+                      <Textarea id="msg" placeholder="כתוב כאן..." className="min-h-[100px]" />
+                    </div>
+                    <Button className="w-full bg-accent text-white">שלח פנייה</Button>
+                  </form>
+                </CardContent>
+             </Card>
+             <div className="flex flex-col gap-4">
+                <Card className="border-none shadow-md bg-accent/5">
+                  <CardContent className="p-6 flex items-center gap-4">
+                    <Phone className="h-8 w-8 text-accent" />
+                    <div>
+                      <h4 className="font-bold">מזכירות היישוב</h4>
+                      <p className="text-sm text-muted-foreground">מענה טלפוני בימים א-ה, 08:00-16:00</p>
+                    </div>
+                  </CardContent>
+                </Card>
+             </div>
+          </div>
+        </TabsContent>
+
+        <TabsContent value="youth" className="mt-4">
+           <div className="grid gap-6 md:grid-cols-2">
+              <Card className="border-none shadow-md">
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <Users className="h-5 w-5 text-primary" />
+                    תנועת נוער
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                   <p className="text-sm text-muted-foreground">מרכז כפרי עזר מפעיל פעילות נוער ענפה בשיתוף תנועות הנוער. הפעילות מתקיימת בימי שלישי ושבת במועדון הנוער.</p>
+                </CardContent>
+              </Card>
+              <Card className="border-none shadow-md">
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <PartyPopper className="h-5 w-5 text-accent" />
+                    פעילויות העשרה
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                   <p className="text-sm text-muted-foreground">חוגים, סדנאות ואירועי שיא לילדים ונוער לאורך כל השנה.</p>
+                </CardContent>
+              </Card>
+           </div>
+        </TabsContent>
+
+        <TabsContent value="about" className="mt-4">
+           <Card className="border-none shadow-md bg-white p-8">
+              <div className="flex flex-col md:flex-row gap-8 items-center">
+                 <div className="relative h-64 w-full md:w-1/2 rounded-xl overflow-hidden shrink-0">
+                    <Image src="https://picsum.photos/seed/ezer_about/800/600" alt="עזר" fill className="object-cover" />
+                 </div>
+                 <div className="flex flex-col gap-4">
+                    <h3 className="text-2xl font-bold text-primary">אודות מרכז כפרי עזר</h3>
+                    <p className="text-muted-foreground leading-relaxed">
+                      עזר הוא מרכז כפרי במועצה אזורית באר טוביה, שהוקם בשנת 1966. היישוב משמש כמרכז שירותים ליישובי הסביבה ומונה מאות משפחות בקהילה חמה ותוססת.
+                    </p>
+                    <div className="grid grid-cols-2 gap-4 mt-2">
+                       <div className="p-4 rounded-lg bg-muted/30">
+                          <span className="block text-xl font-bold">1966</span>
+                          <span className="text-xs text-muted-foreground">שנת הקמה</span>
+                       </div>
+                       <div className="p-4 rounded-lg bg-muted/30">
+                          <span className="block text-xl font-bold">~800</span>
+                          <span className="text-xs text-muted-foreground">תושבים</span>
+                       </div>
+                    </div>
+                 </div>
+              </div>
+           </Card>
+        </TabsContent>
       </Tabs>
 
       <div className="grid gap-6 md:grid-cols-3">

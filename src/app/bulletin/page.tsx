@@ -60,7 +60,7 @@ export default function BulletinBoardPage() {
   const [activeCategory, setActiveCategory] = useState("All");
   const [isDialogOpen, setIsDialogOpen] = useState(false);
 
-  // Check role
+  // Check role: Only committee members can post or delete
   const profileRef = useMemoFirebase(() => user ? doc(db, 'users', user.uid) : null, [db, user]);
   const { data: profile } = useDoc(profileRef);
   const isCommitteeMember = profile?.role === 'CommunityLeader' || profile?.role === 'Admin';
@@ -78,13 +78,15 @@ export default function BulletinBoardPage() {
     const now = new Date();
     
     return announcements.filter(item => {
+      // Automatic cleanup: Hide if expired for more than 24h
       if (item.expirationDate) {
         const expiration = new Date(item.expirationDate);
         const cleanupTime = new Date(expiration.getTime() + 24 * 60 * 60 * 1000);
         if (now > cleanupTime) return false;
       }
 
-      const matchesSearch = item.title.includes(searchTerm) || item.content.includes(searchTerm);
+      const matchesSearch = item.title.toLowerCase().includes(searchTerm.toLowerCase()) || 
+                          item.content.toLowerCase().includes(searchTerm.toLowerCase());
       const matchesCategory = activeCategory === "All" || item.category === activeCategory;
       return matchesSearch && matchesCategory;
     });
