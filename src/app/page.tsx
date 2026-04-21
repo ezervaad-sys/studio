@@ -111,15 +111,12 @@ export default function DashboardPage() {
   // Firestore Subscriptions
   const announcementsQuery = useMemoFirebase(() => {
     if (!db) return null;
-    // Bulletin board posts are public in rules, so we don't need to wait for user auth
     return query(collection(db, "bulletin_board_posts"), orderBy("postDate", "desc"), limit(5));
   }, [db]);
 
   const { data: announcements, isLoading: isAnnouncementsLoading } = useCollection<Announcement>(announcementsQuery);
 
   const tasksQuery = useMemoFirebase(() => {
-    // CRITICAL: We only query committee_tasks if we have a user and we know they are a committee member.
-    // This prevents the "Missing or insufficient permissions" error on initial load.
     if (!db || !user || !isCommitteeMember) return null;
     return query(collection(db, "committee_tasks"), orderBy("createdAt", "desc"), limit(10));
   }, [db, user, isCommitteeMember]);
@@ -128,7 +125,6 @@ export default function DashboardPage() {
 
   const eventsQuery = useMemoFirebase(() => {
     if (!db) return null;
-    // Events are public in rules
     return query(collection(db, "events"), orderBy("startDate", "asc"), limit(5));
   }, [db]);
 
@@ -248,26 +244,27 @@ export default function DashboardPage() {
       </div>
 
       <Tabs defaultValue="useful-info" className="w-full">
+        {/* In RTL, the first tab in the list is the rightmost. The last is the leftmost. */}
         <TabsList className="grid w-full grid-cols-2 md:grid-cols-5 h-auto bg-white p-2 border-none shadow-sm rounded-xl">
-          <TabsTrigger value="committee" className="gap-2 py-3 data-[state=active]:bg-primary data-[state=active]:text-white">
-            <Lock className="h-4 w-4" />
-            מידע לשימוש הוועד
-          </TabsTrigger>
-          <TabsTrigger value="contact" className="gap-2 py-3 data-[state=active]:bg-primary data-[state=active]:text-white">
-            <MessageSquare className="h-4 w-4" />
-            פנייה לוועד
-          </TabsTrigger>
-          <TabsTrigger value="youth" className="gap-2 py-3 data-[state=active]:bg-primary data-[state=active]:text-white">
-            <Users className="h-4 w-4" />
-            ילדים ונוער
+          <TabsTrigger value="useful-info" className="gap-2 py-3 data-[state=active]:bg-primary data-[state=active]:text-white">
+            <Info className="h-4 w-4" />
+            מידע שימושי
           </TabsTrigger>
           <TabsTrigger value="about" className="gap-2 py-3 data-[state=active]:bg-primary data-[state=active]:text-white">
             <Home className="h-4 w-4" />
             על היישוב
           </TabsTrigger>
-          <TabsTrigger value="useful-info" className="gap-2 py-3 data-[state=active]:bg-primary data-[state=active]:text-white">
-            <Info className="h-4 w-4" />
-            מידע שימושי
+          <TabsTrigger value="youth" className="gap-2 py-3 data-[state=active]:bg-primary data-[state=active]:text-white">
+            <Users className="h-4 w-4" />
+            ילדים ונוער
+          </TabsTrigger>
+          <TabsTrigger value="contact" className="gap-2 py-3 data-[state=active]:bg-primary data-[state=active]:text-white">
+            <MessageSquare className="h-4 w-4" />
+            פנייה לוועד
+          </TabsTrigger>
+          <TabsTrigger value="committee" className="gap-2 py-3 data-[state=active]:bg-primary data-[state=active]:text-white">
+            <Lock className="h-4 w-4" />
+            מידע לשימוש הוועד
           </TabsTrigger>
         </TabsList>
 
@@ -401,7 +398,7 @@ export default function DashboardPage() {
               <div className="flex flex-col gap-6">
                 <FinancialOverview transactions={processedTransactions} />
                 <div className="flex flex-col gap-4">
-                  <h3 className="text-lg font-semibold">ייבוא נתונים וסנכרון</h3>
+                  <h3 className="text-lg font-semibold">ניהול תקציב - ייבוא וסנכרון</h3>
                   <ImportActions onImport={handleImport} />
                 </div>
                 <TransactionList transactions={processedTransactions} />

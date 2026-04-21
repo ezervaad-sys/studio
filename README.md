@@ -1,3 +1,4 @@
+
 # Ezer Link - Rural Center Management System
 
 A digital community and budget management platform for the Ezer Rural Center.
@@ -13,8 +14,7 @@ This application is built to work seamlessly with **Firebase App Hosting**, whic
 4. Copy the **Repository URL** (it looks like `https://github.com/your-username/ezer-link.git`).
 
 ### Step 2: Push your code
-If you are working in the **Web Editor (Firebase Studio)**:
-1. Open the **Terminal** tab at the bottom of the screen.
+1. Open the **Terminal** tab at the bottom of the Web Editor.
 2. Run these commands:
 
 ```bash
