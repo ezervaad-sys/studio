@@ -111,20 +111,24 @@ export default function DashboardPage() {
   // Firestore Subscriptions
   const announcementsQuery = useMemoFirebase(() => {
     if (!db) return null;
+    // Bulletin board posts are public in rules, so we don't need to wait for user auth
     return query(collection(db, "bulletin_board_posts"), orderBy("postDate", "desc"), limit(5));
   }, [db]);
 
   const { data: announcements, isLoading: isAnnouncementsLoading } = useCollection<Announcement>(announcementsQuery);
 
   const tasksQuery = useMemoFirebase(() => {
-    if (!db) return null;
+    // CRITICAL: We only query committee_tasks if we have a user and we know they are a committee member.
+    // This prevents the "Missing or insufficient permissions" error on initial load.
+    if (!db || !user || !isCommitteeMember) return null;
     return query(collection(db, "committee_tasks"), orderBy("createdAt", "desc"), limit(10));
-  }, [db]);
+  }, [db, user, isCommitteeMember]);
 
   const { data: tasks, isLoading: isTasksLoading } = useCollection<CommitteeTask>(tasksQuery);
 
   const eventsQuery = useMemoFirebase(() => {
     if (!db) return null;
+    // Events are public in rules
     return query(collection(db, "events"), orderBy("startDate", "asc"), limit(5));
   }, [db]);
 
@@ -367,9 +371,13 @@ export default function DashboardPage() {
                   </Dialog>
                 </CardHeader>
                 <CardContent>
-                  {isTasksLoading ? <Loader2 className="h-8 w-8 animate-spin mx-auto" /> : (
+                  {isTasksLoading ? (
+                    <div className="flex justify-center py-8">
+                      <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                    </div>
+                  ) : (
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                      {tasks?.map(task => (
+                      {tasks && tasks.length > 0 ? tasks.map(task => (
                         <div key={task.id} className="flex flex-col gap-2 p-4 rounded-lg bg-white border border-muted hover:border-primary/20 shadow-sm">
                           <div className="flex items-start justify-between">
                             <h4 className={cn("text-sm font-bold", task.status === 'Completed' ? "line-through opacity-50" : "")}>{task.title}</h4>
@@ -382,7 +390,9 @@ export default function DashboardPage() {
                             )}
                           </div>
                         </div>
-                      ))}
+                      )) : (
+                        <p className="text-center py-8 text-muted-foreground text-sm col-span-2">אין משימות פתוחות כרגע.</p>
+                      )}
                     </div>
                   )}
                 </CardContent>
